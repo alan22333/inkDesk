@@ -1,0 +1,16 @@
+# Wails
+.task
+.wails
+bin
+frontend/dist
+frontend/node_modules
+frontend/bindings
+
+# InkDesk
+.superpowers/
+*.inkdesk-bak
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

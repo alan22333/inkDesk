@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=InkDesk
+Comment=A desktop app for managing static blogs
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/inkdesk %u
+Terminal=false
+Type=Application
+Icon=inkdesk
+Categories=Utility;
+StartupWMClass=inkdesk
+
+ 
