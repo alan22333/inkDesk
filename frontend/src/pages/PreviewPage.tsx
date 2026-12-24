@@ -4,6 +4,7 @@ import { Events } from "@wailsio/runtime";
 import {
   CircleCheck,
   ExternalLink,
+  Hammer,
   LoaderCircle,
   MonitorPlay,
   Play,
@@ -186,7 +187,10 @@ export default function PreviewPage() {
         <div className="mb-4 grid grid-cols-2 gap-4">
           <section className="rounded-xl border border-line bg-raised p-4">
             <div className="mb-2 flex items-center gap-2">
-              <h2 className="text-[13px] font-semibold">{t("preview.localTitle")}</h2>
+              <h2 className="flex items-center gap-1.5 text-[13px] font-semibold">
+                <MonitorPlay size={14} className="text-accent" strokeWidth={1.9} />
+                {t("preview.localTitle")}
+              </h2>
               {running ? (
                 <span className={`${badge} bg-ok-soft text-ok`}>
                   <span className="h-1.5 w-1.5 rounded-full bg-ok" />
@@ -271,7 +275,10 @@ export default function PreviewPage() {
 
           <section className="rounded-xl border border-line bg-raised p-4">
             <div className="mb-2 flex items-center gap-2">
-              <h2 className="text-[13px] font-semibold">{t("preview.buildTitle")}</h2>
+              <h2 className="flex items-center gap-1.5 text-[13px] font-semibold">
+                <Hammer size={14} className="text-accent" strokeWidth={1.9} />
+                {t("preview.buildTitle")}
+              </h2>
               {jobBusy && (
                 <span className={`${badge} bg-accent-soft text-accent`}>
                   <LoaderCircle size={11} className="animate-spin" />
@@ -309,20 +316,22 @@ export default function PreviewPage() {
                 )}
                 {t("preview.cleanGenerate")}
               </button>
-              <button
-                type="button"
-                className={btn}
-                title={t(engine === "hexo" ? "preview.hexoDeployHint" : "preview.engineDeployHint")}
-                onClick={() => void runJob("deploy")}
-                disabled={busy !== null}
-              >
-                {busy === "deploy" ? (
-                  <LoaderCircle size={15} className="animate-spin" />
-                ) : (
-                  <Rocket size={14} />
-                )}
-                {engine === "hexo" ? t("preview.hexoDeploy") : t("preview.engineDeploy")}
-              </button>
+              {engine === "hexo" && (
+                <button
+                  type="button"
+                  className={btn}
+                  title={t("preview.hexoDeployHint")}
+                  onClick={() => void runJob("deploy")}
+                  disabled={busy !== null}
+                >
+                  {busy === "deploy" ? (
+                    <LoaderCircle size={15} className="animate-spin" />
+                  ) : (
+                    <Rocket size={14} />
+                  )}
+                  {t("preview.hexoDeploy")}
+                </button>
+              )}
               {jobBusy && (
                 <button type="button" className={btn} onClick={() => void cancelJob()}>
                   <Square size={13} />

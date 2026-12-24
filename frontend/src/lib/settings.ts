@@ -1,3 +1,5 @@
+import type { ImageSettings } from "../../bindings/github.com/alan22333/inkdesk/internal/settings/models";
+
 /** Parse "Key: Value" lines (one per line) into a header map. Blank lines and # comments are skipped. */
 export function headersToMap(text: string): Record<string, string> {
   const out: Record<string, string> = {};
@@ -19,4 +21,41 @@ export function mapToHeaders(map: Record<string, string | undefined> | undefined
     .filter(([, v]) => v !== undefined)
     .map(([k, v]) => `${k}: ${v}`)
     .join("\n");
+}
+
+/** Site-relative folder the engine stores local images in for a given folder name. */
+export function imageDirFor(
+  engine: string | undefined,
+  sourceDir: string | undefined,
+  localDir: string
+): string {
+  const dir = localDir.trim().replace(/^\/+|\/+$/g, "") || "images";
+  switch (engine) {
+    case "hugo":
+    case "docusaurus":
+      return `static/${dir}`;
+    case "jekyll": {
+      const src = (sourceDir ?? "").replace(/^\.\/?$|^\/+|\/+$/g, "");
+      return src ? `${src}/${dir}` : dir;
+    }
+    default: {
+      const src = (sourceDir || "source").replace(/^\/+|\/+$/g, "");
+      return `${src}/${dir}`;
+    }
+  }
+}
+
+/** Stable signature of the image settings so unsaved form edits can be detected. */
+export function imageSettingsKey(img: ImageSettings): string {
+  const headers = Object.entries(img.http?.headers ?? {})
+    .filter(([, v]) => v !== undefined)
+    .sort(([a], [b]) => a.localeCompare(b));
+  return JSON.stringify([
+    img.provider || "local",
+    (img.localDir || "images").trim(),
+    (img.http?.endpoint ?? "").trim(),
+    (img.http?.field || "file").trim(),
+    (img.http?.urlPath || "url").trim(),
+    headers,
+  ]);
 }

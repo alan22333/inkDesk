@@ -49,7 +49,7 @@ export function Toasts() {
             type="button"
             className="shrink-0 rounded p-0.5 text-faint transition-colors hover:text-ink"
             onClick={() => dismiss(tm.id)}
-            aria-label="dismiss"
+            aria-label={t("common.close")}
           >
             <X size={14} />
           </button>

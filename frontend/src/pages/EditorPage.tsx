@@ -599,6 +599,7 @@ export default function EditorPage({ path }: { path: string }) {
               key={rev}
               doc={draft.body}
               lang="markdown"
+              placeholder={t("editor.bodyPlaceholder")}
               onChange={onBodyChange}
               onReady={(v) => {
                 viewRef.current = v;

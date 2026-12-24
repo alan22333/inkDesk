@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Plus, RefreshCw, RotateCcw, TriangleAlert, X } from "lucide-react";
+import { FileCode2, LoaderCircle, Plus, RefreshCw, RotateCcw, TriangleAlert, X } from "lucide-react";
 import { showError } from "../actions";
 import { CodeEditor } from "../components/CodeEditor";
 import { ErrorBox } from "../components/ErrorBox";
@@ -127,8 +127,7 @@ function BoolControl({ value, onCommit }: { value: boolean; onCommit: (v: boolea
         type="checkbox"
         checked={value}
         onChange={(e) => onCommit(e.target.checked)}
-        style={{ accentColor: "var(--accent)" }}
-        className="h-4 w-4"
+        className="h-4 w-4 cursor-pointer"
       />
       <span className="font-mono">{value ? "true" : "false"}</span>
     </label>
@@ -472,6 +471,28 @@ export default function ConfigPage({ schemaId }: { schemaId: "site" | "theme" })
 
   const rawDirty = !!file && raw !== file.raw;
 
+  const showRaw = () => {
+    if (!file) return;
+    if (tab === "raw") return;
+    if (rawDirty) {
+      setTab("raw");
+      return;
+    }
+    openRaw();
+  };
+
+  useEffect(() => {
+    if (tab !== "raw") return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (rawDirty && !rawSaving) void saveRaw();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   const renderBody = () => {
     if (err) {
       return (
@@ -493,8 +514,9 @@ export default function ConfigPage({ schemaId }: { schemaId: "site" | "theme" })
     if (!file) {
       const jsConfig = engine === "docusaurus";
       return (
-        <div className="mx-6 rounded-xl border border-line bg-raised px-5 py-6 text-[13px] leading-relaxed text-muted">
-          <div className="mb-1 font-medium text-ink">
+        <div className="mx-auto mt-8 max-w-[540px] rounded-xl border border-line bg-raised px-6 py-8 text-center text-[13px] leading-relaxed text-muted">
+          <FileCode2 size={30} strokeWidth={1.4} className="mx-auto mb-3 text-faint" />
+          <div className="mb-1.5 font-medium text-ink">
             {t(jsConfig ? "config.jsConfigTitle" : "config.missingSchemaTitle")}
           </div>
           {t(jsConfig ? "config.jsConfigBody" : "config.missingSchemaBody")}
@@ -533,7 +555,8 @@ export default function ConfigPage({ schemaId }: { schemaId: "site" | "theme" })
                 onClick={() => void saveRaw()}
                 disabled={!rawDirty || rawSaving}
               >
-                {rawSaving ? t("config.saving") : t("config.save")}
+                {rawSaving && <LoaderCircle size={14} className="animate-spin" />}
+              {rawSaving ? t("config.saving") : t("config.save")}
               </button>
             </div>
           </div>
@@ -607,10 +630,13 @@ export default function ConfigPage({ schemaId }: { schemaId: "site" | "theme" })
             <button
               type="button"
               className={tabBtn(tab === "raw")}
-              onClick={openRaw}
+              onClick={showRaw}
               disabled={!file}
             >
               {t(isToml ? "config.tabRawToml" : "config.tabRaw")}
+              {rawDirty && tab !== "raw" && (
+                <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-warn align-middle" />
+              )}
             </button>
           </div>
           <button

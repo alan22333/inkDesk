@@ -5,6 +5,7 @@ import {
   ArrowDownToLine,
   ArrowUpToLine,
   Check,
+  CircleCheck,
   ChevronDown,
   ChevronUp,
   ExternalLink,
@@ -132,6 +133,10 @@ export default function DeployPage() {
   const stagedCount = files.filter((f) => f.staged).length;
   const selectedStaged = files.filter((f) => selected.has(f.path) && f.staged).length;
   const unstagedCount = files.filter(hasUnstaged).length;
+  const allRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (allRef.current) allRef.current.indeterminate = selected.size > 0 && !allSelected;
+  }, [selected, allSelected]);
 
   const toggleAll = () => {
     if (allSelected) setSelected(new Set());
@@ -200,7 +205,7 @@ export default function DeployPage() {
 
   const doCommit = async () => {
     const msg = message.trim();
-    if (!msg || busy) return;
+    if (!msg || busy || stagedCount === 0) return;
     setBusy("commit");
     setActionErr(null);
     setNotice(null);
@@ -358,10 +363,12 @@ export default function DeployPage() {
         <section className={`${card} mb-4`}>
           <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2">
             <input
+              ref={allRef}
               type="checkbox"
               checked={allSelected}
               onChange={toggleAll}
               disabled={files.length === 0}
+              aria-label={t("deploy.changes")}
               className="h-4 w-4 cursor-pointer"
             />
             <span className="text-[12px] font-medium text-muted">{t("deploy.changes")}</span>
@@ -404,8 +411,9 @@ export default function DeployPage() {
           </div>
 
           {files.length === 0 ? (
-            <div className="px-4 py-8 text-center text-[13px] text-faint">
-              {t("deploy.clean")}
+            <div className="flex flex-col items-center gap-2 px-4 py-10 text-center text-[13px] text-faint">
+              <CircleCheck size={24} strokeWidth={1.5} className="text-ok/70" />
+              <span>{t("deploy.clean")}</span>
             </div>
           ) : (
             files.map((f) => {
@@ -419,6 +427,7 @@ export default function DeployPage() {
                       type="checkbox"
                       checked={selected.has(f.path)}
                       onChange={() => toggleSelect(f.path)}
+                      aria-label={f.path}
                       className="h-4 w-4 cursor-pointer"
                     />
                     <span

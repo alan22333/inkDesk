@@ -16,8 +16,8 @@
   --raised: light-dark(#fffdf8, #1d1e23);
   --hover: light-dark(#f0eadf, #27282f);
   --ink: light-dark(#26221c, #ece7dc);
-  --muted: light-dark(#6a6357, #a8a092);
-  --faint: light-dark(#8f8676, #7d766a);
+  --muted: light-dark(#625b50, #b3ab9d);
+  --faint: light-dark(#726a5e, #91897c);
   --line: light-dark(#e4ddd1, #2f3037);
   --accent: light-dark(#b4432f, #e0704f);
   --accent-soft: light-dark(#f6e6e0, #3a2420);
@@ -105,6 +105,7 @@ body {
 input[type="checkbox"],
 input[type="radio"] {
   accent-color: var(--accent);
+  cursor: pointer;
 }
 
 :where(button, a, [role="switch"]):focus-visible {

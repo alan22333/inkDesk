@@ -14,7 +14,7 @@ export const zh: Record<string, string> = {
 
   "welcome.tagline": "静心写作，从容发布。",
   "welcome.description":
-    "InkDesk 把 Hexo 博客的写作、配置、本地预览与发布收进同一张书案。文件始终留在你自己的电脑上。",
+    "InkDesk 把 Hexo、Hugo、Jekyll、Docusaurus 等静态博客的写作、配置、本地预览与发布收进同一张书案。文件始终留在你自己的电脑上。",
   "welcome.pick": "选择博客目录",
   "welcome.recent": "最近打开",
   "welcome.missing": "目录不存在",
@@ -111,6 +111,7 @@ export const zh: Record<string, string> = {
   "delete.restored": "文章已恢复到原位置",
 
   "editor.back": "返回列表",
+  "editor.bodyPlaceholder": "开始写作，支持 Markdown 与数学公式…",
   "editor.loading": "正在打开文章…",
   "editor.untitled": "未命名文章",
   "editor.titlePlaceholder": "输入标题…",
@@ -310,6 +311,7 @@ export const zh: Record<string, string> = {
 
   "settings.title": "设置",
   "settings.save": "保存设置",
+  "settings.unsaved": "有未保存的修改",
   "settings.saved": "设置已保存",
   "settings.appearance": "外观",
   "settings.appearanceDesc": "选择浅色或深色界面，默认跟随系统设置。",
@@ -321,13 +323,13 @@ export const zh: Record<string, string> = {
   "settings.imageTitle": "图片方案",
   "settings.provider.local": "本地目录",
   "settings.provider.localDesc":
-    "把粘贴或拖入的图片保存到站点源码目录，随文章一起提交。",
+    "把粘贴或拖入的图片保存到站点约定的图片目录（见下方提示），随文章一起提交。",
   "settings.provider.http": "图床（HTTP 上传）",
   "settings.provider.httpDesc":
     "上传到兼容 PicGo 的 HTTP 接口（SM.MS、OSS、COS、GitHub 图床等）。",
   "settings.localDir": "目录名",
   "settings.localDirHint":
-    "保存到 {{source}}/{{dir}}/年/月/，Markdown 中写入 /{{dir}}/年/月/文件名。",
+    "保存到 {{path}}/年/月/，Markdown 中写入 /{{dir}}/年/月/文件名。",
   "settings.endpoint": "上传地址",
   "settings.field": "文件字段名",
   "settings.urlPath": "返回 URL 路径",
@@ -342,6 +344,8 @@ export const zh: Record<string, string> = {
   "settings.siteEngine": "引擎",
   "settings.sitePosts": "文章目录",
   "settings.siteDrafts": "草稿目录",
+  "settings.siteDraftsNone": "无（草稿用 draft: true）",
+  "settings.siteImages": "图片目录",
   "settings.siteThemeConfig": "主题配置",
   "settings.siteUrl": "站点地址",
   "settings.recentTitle": "最近打开的站点",

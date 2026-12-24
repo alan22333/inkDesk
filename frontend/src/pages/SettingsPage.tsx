@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Clock3,
@@ -26,7 +26,7 @@ import { openSitePath, showError, updateSettings } from "../actions";
 import { applyAppearance } from "../lib/appearance";
 import { ErrorBox } from "../components/ErrorBox";
 import { errorInfo, type ErrorInfo } from "../lib/errors";
-import { headersToMap, mapToHeaders } from "../lib/settings";
+import { headersToMap, imageDirFor, imageSettingsKey, mapToHeaders } from "../lib/settings";
 import { btn, btnPrimary, card, iconBtn, input, inputBase, select } from "../lib/ui";
 import { useApp } from "../store";
 
@@ -70,7 +70,24 @@ export default function SettingsPage() {
   // Only re-fill the image form when the stored image settings actually
   // changed, so a language-only update never wipes unsaved edits.
   const imageSigRef = useRef("");
-
+  const currentImage = useMemo<ImageSettings>(
+    () => ({
+      provider: provider === "http" ? "http" : "local",
+      localDir: localDir.trim() || "images",
+      http: {
+        endpoint: endpoint.trim(),
+        field: field.trim() || "file",
+        headers: headersToMap(headersText),
+        urlPath: urlPath.trim() || "url",
+      },
+    }),
+    [provider, localDir, endpoint, field, urlPath, headersText]
+  );
+  const imageDirty = useMemo(
+    () => !!settings && imageSettingsKey(currentImage) !== imageSettingsKey(settings.image),
+    [settings, currentImage]
+  );
+  const imageDir = imageDirFor(site?.engine, site?.paths.sourceDir, localDir);
   useEffect(() => {
     if (!settings) return;
     setLanguage(settings.language || "zh");
@@ -130,17 +147,7 @@ export default function SettingsPage() {
   }, [loadRecent]);
 
   const persist = async (notify: boolean) => {
-    const img: ImageSettings = {
-      provider,
-      localDir: localDir.trim() || "images",
-      http: {
-        endpoint: endpoint.trim(),
-        field: field.trim() || "file",
-        headers: headersToMap(headersText),
-        urlPath: urlPath.trim() || "url",
-      },
-    };
-    await updateSettings(img, language, appearance);
+    await updateSettings(currentImage, language, appearance);
     if (notify) toast("info", t("settings.saved"));
   };
 
@@ -221,11 +228,17 @@ export default function SettingsPage() {
       <header className="flex items-center gap-3 px-6 pb-3 pt-1">
         <h1 className="text-[18px] font-semibold">{t("settings.title")}</h1>
         <div className="ml-auto flex items-center gap-2">
+          {imageDirty && (
+            <span className="inline-flex items-center gap-1.5 text-[12px] text-warn">
+              <span className="h-1.5 w-1.5 rounded-full bg-warn" />
+              {t("settings.unsaved")}
+            </span>
+          )}
           <button
             type="button"
             className={btnPrimary}
             onClick={() => void save()}
-            disabled={busy !== null || !settings}
+            disabled={busy !== null || !settings || !imageDirty}
           >
             {busy === "save" && <LoaderCircle size={14} className="animate-spin" />}
             {t("settings.save")}
@@ -325,10 +338,10 @@ export default function SettingsPage() {
                   className={`${inputBase} w-[220px] font-mono`}
                 />
               </label>
-              <p className="text-[11.5px] leading-relaxed text-faint">
+              <p className="pl-[122px] text-[11.5px] leading-relaxed text-faint">
                 {t("settings.localDirHint", {
                   dir: localDir.trim() || "images",
-                  source: site?.paths.sourceDir || "source",
+                  path: imageDir,
                 })}
               </p>
             </div>
@@ -419,9 +432,13 @@ export default function SettingsPage() {
               <span className="text-muted">{t("settings.siteEngine")}</span>
               <span className="font-mono">{site.engine}</span>
               <span className="text-muted">{t("settings.sitePosts")}</span>
-              <span className="font-mono">{site.paths.posts}</span>
+              <span className="font-mono">{site.paths.posts || "—"}</span>
               <span className="text-muted">{t("settings.siteDrafts")}</span>
-              <span className="font-mono">{site.paths.drafts}</span>
+              <span className="font-mono">
+                {site.paths.drafts || t("settings.siteDraftsNone")}
+              </span>
+              <span className="text-muted">{t("settings.siteImages")}</span>
+              <span className="select-text break-all font-mono">{imageDir}</span>
               <span className="text-muted">{t("settings.siteThemeConfig")}</span>
               <span className="select-text break-all font-mono">{site.paths.themeConfig || "—"}</span>
               <span className="text-muted">{t("settings.siteUrl")}</span>
@@ -472,7 +489,7 @@ export default function SettingsPage() {
                 </button>
                 <button
                   type="button"
-                  className={iconBtn}
+                  className={`${iconBtn} opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100`}
                   title={t("welcome.removeRecent")}
                   onClick={() => void removeRecent(s.path)}
                 >
@@ -484,7 +501,7 @@ export default function SettingsPage() {
         </section>
 
         <p className="text-center text-[11px] text-faint">
-          {t("settings.about", { version: version || "0.1.0" })}
+          {t("settings.about", { version: version || "0.1.1" })}
         </p>
       </div>
     </div>

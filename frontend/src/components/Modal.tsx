@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import { iconBtn } from "../lib/ui";
 
@@ -10,6 +11,7 @@ interface ModalProps {
 }
 
 export function Modal({ title, onClose, children, width = 460 }: ModalProps) {
+  const { t } = useTranslation();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -34,7 +36,7 @@ export function Modal({ title, onClose, children, width = 460 }: ModalProps) {
       >
         <div className="flex items-center justify-between border-b border-line px-5 py-3">
           <h2 className="text-[14px] font-semibold">{title}</h2>
-          <button type="button" className={iconBtn} onClick={onClose} aria-label="close">
+          <button type="button" className={iconBtn} onClick={onClose} aria-label={t("common.close")}>
             <X size={16} />
           </button>
         </div>

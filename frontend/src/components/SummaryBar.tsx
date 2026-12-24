@@ -373,9 +373,9 @@ export function SummaryBar({ fields, allPosts, onChange }: SummaryBarProps) {
               <label className="flex items-center gap-2 text-[12px] text-muted">
                 <input
                   type="checkbox"
-                  style={{ accentColor: "var(--accent)" }}
                   checked={fields.published === false}
                   onChange={(e) => onChange({ published: e.target.checked ? false : null })}
+                  className="h-4 w-4 cursor-pointer"
                 />
                 {t("editor.hidePost")}
               </label>

@@ -72,11 +72,23 @@ export default function Welcome() {
                 {recent.map((s) => (
                   <div
                     key={s.path}
+                    role={s.exists ? "button" : undefined}
+                    tabIndex={s.exists ? 0 : undefined}
+                    aria-disabled={s.exists ? undefined : true}
                     className={`group flex items-center gap-3 border-b border-line px-4 py-2.5 last:border-b-0 ${
-                      s.exists ? "cursor-pointer hover:bg-hover" : "opacity-60"
+                      s.exists
+                        ? "cursor-pointer hover:bg-hover focus-visible:bg-hover focus-visible:outline-none"
+                        : "opacity-60"
                     }`}
                     onClick={() => {
                       if (s.exists) void openSitePath(s.path);
+                    }}
+                    onKeyDown={(e) => {
+                      if (!s.exists) return;
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        void openSitePath(s.path);
+                      }
                     }}
                   >
                     <Clock3 size={15} className="shrink-0 text-faint" />
@@ -105,7 +117,7 @@ export default function Welcome() {
           )}
 
           <p className="mt-8 text-center text-[11px] text-faint">
-            {t("welcome.footer", { version: version || "0.1.0" })}
+            {t("welcome.footer", { version: version || "0.1.1" })}
           </p>
         </div>
       </div>

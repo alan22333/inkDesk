@@ -14,7 +14,7 @@ export const en: Record<string, string> = {
 
   "welcome.tagline": "Write calmly, publish with ease.",
   "welcome.description":
-    "InkDesk brings writing, configuration, local preview and publishing for Hexo blogs into one quiet desk. Your files never leave your computer.",
+    "InkDesk brings writing, configuration, local preview and publishing for Hexo, Hugo, Jekyll and Docusaurus blogs into one quiet desk. Your files never leave your computer.",
   "welcome.pick": "Choose blog folder",
   "welcome.recent": "Recent",
   "welcome.missing": "Folder missing",
@@ -115,6 +115,7 @@ export const en: Record<string, string> = {
   "delete.restored": "Post restored to its original path",
 
   "editor.back": "Back to posts",
+  "editor.bodyPlaceholder": "Start writing — Markdown and math are supported…",
   "editor.loading": "Opening post…",
   "editor.untitled": "Untitled",
   "editor.titlePlaceholder": "Title…",
@@ -314,6 +315,7 @@ export const en: Record<string, string> = {
 
   "settings.title": "Settings",
   "settings.save": "Save settings",
+  "settings.unsaved": "Unsaved changes",
   "settings.saved": "Settings saved",
   "settings.appearance": "Appearance",
   "settings.appearanceDesc": "Choose a light or dark interface, or follow the system setting.",
@@ -325,13 +327,13 @@ export const en: Record<string, string> = {
   "settings.imageTitle": "Image storage",
   "settings.provider.local": "Local folder",
   "settings.provider.localDesc":
-    "Saves pasted or dropped images under the site's source folder, so they are committed with your posts.",
+    "Saves pasted or dropped images under the engine's image folder (shown below), so they are committed with your posts.",
   "settings.provider.http": "Image host (HTTP upload)",
   "settings.provider.httpDesc":
     "Uploads to a PicGo-compatible HTTP endpoint (SM.MS, OSS, COS, GitHub image hosts, etc.).",
   "settings.localDir": "Folder name",
   "settings.localDirHint":
-    "Saved under {{source}}/{{dir}}/YYYY/MM/, and Markdown gets /{{dir}}/YYYY/MM/filename.",
+    "Saved under {{path}}/YYYY/MM/, and Markdown gets /{{dir}}/YYYY/MM/filename.",
   "settings.endpoint": "Upload URL",
   "settings.field": "File field",
   "settings.urlPath": "URL path in response",
@@ -346,6 +348,8 @@ export const en: Record<string, string> = {
   "settings.siteEngine": "Engine",
   "settings.sitePosts": "Posts folder",
   "settings.siteDrafts": "Drafts folder",
+  "settings.siteDraftsNone": "None (drafts use draft: true)",
+  "settings.siteImages": "Image folder",
   "settings.siteThemeConfig": "Theme config",
   "settings.siteUrl": "Site URL",
   "settings.recentTitle": "Recent sites",
