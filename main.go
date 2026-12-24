@@ -13,7 +13,10 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/alan22333/inkdesk/internal/engine"
+	"github.com/alan22333/inkdesk/internal/engine/docusaurus"
 	"github.com/alan22333/inkdesk/internal/engine/hexo"
+	"github.com/alan22333/inkdesk/internal/engine/hugo"
+	"github.com/alan22333/inkdesk/internal/engine/jekyll"
 	"github.com/alan22333/inkdesk/internal/service"
 	"github.com/alan22333/inkdesk/internal/settings"
 )
@@ -31,6 +34,9 @@ func init() {
 
 func main() {
 	engine.Register(&hexo.Hexo{})
+	engine.Register(&hugo.Hugo{})
+	engine.Register(&jekyll.Jekyll{})
+	engine.Register(&docusaurus.Docusaurus{})
 
 	store, err := settings.Open("")
 	if err != nil {

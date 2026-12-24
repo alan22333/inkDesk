@@ -737,3 +737,95 @@ func TestCorpusRoundTrip(t *testing.T) {
 }
 
 func boolPtr(b bool) *bool { return &b }
+
+func TestTOMLFrontMatterRoundTrip(t *testing.T) {
+	raw := "+++\n# keep me\ntitle = \"Old\"\ndate = 2024-05-06T07:08:09+08:00\ntags = [\"go\", \"hugo\"]\ncategories = [\"技术\"]\ndraft = true\ncustom = 3\n+++\n\nBody text.\n"
+	opts := Options{HiddenKey: "draft", HiddenValue: true}
+	p, err := ParseWith([]byte(raw), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Title != "Old" || p.Published == nil || *p.Published {
+		t.Fatalf("parsed = %+v pub=%v", p, p.Published)
+	}
+	if got := NormalizeDate(p.Date); got != "2024-05-06 07:08:09" {
+		t.Errorf("date = %q (raw %q)", got, p.Date)
+	}
+	if len(p.Tags) != 2 || p.Tags[0] != "go" || len(p.Categories) != 1 {
+		t.Errorf("tags/cats = %v %v", p.Tags, p.Categories)
+	}
+	foundCustom := false
+	for _, e := range p.Extra {
+		if e.Key == "custom" {
+			foundCustom = true
+		}
+	}
+	if !foundCustom {
+		t.Errorf("extra = %+v", p.Extra)
+	}
+	p.Title = "New Title"
+	p.Tags = []string{"go"}
+	visible := true
+	p.Published = &visible
+	p.Body = "\nChanged body.\n"
+	out, err := p.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(out)
+	for _, want := range []string{"+++\n", "# keep me", `title = "New Title"`, `draft = false`, `tags = ["go"]`, "custom = 3", "Changed body."} {
+		if !strings.Contains(text, want) {
+			t.Errorf("output missing %q:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "published") {
+		t.Errorf("published key leaked into TOML front matter:\n%s", text)
+	}
+	p2, err := ParseWith(out, opts)
+	if err != nil {
+		t.Fatalf("reparse: %v\n%s", err, text)
+	}
+	if p2.Title != "New Title" || p2.Published == nil || !*p2.Published {
+		t.Errorf("reparsed = %+v", p2)
+	}
+}
+
+func TestDraftDialectOnYAML(t *testing.T) {
+	opts := Options{HiddenKey: "draft", HiddenValue: true}
+	p, err := ParseWith([]byte("---\ntitle: Hidden\ndraft: true\n---\nbody\n"), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Published == nil || *p.Published {
+		t.Fatalf("draft:true should read as hidden, got %v", p.Published)
+	}
+	visible := true
+	p.Published = &visible
+	out, err := p.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), "draft: false") || strings.Contains(string(out), "published") {
+		t.Errorf("written front matter:\n%s", out)
+	}
+	p2, err := ParseWith(out, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p2.Published == nil || !*p2.Published {
+		t.Errorf("published after write = %v", p2.Published)
+	}
+}
+
+func TestNormalizeDateWithTimezone(t *testing.T) {
+	cases := map[string]string{
+		"2024-05-06T07:08:09+08:00": "2024-05-06 07:08:09",
+		"2024-05-06T07:08:09Z":      "2024-05-06 07:08:09",
+		"2024-05-06":                "2024-05-06 00:00:00",
+	}
+	for in, want := range cases {
+		if got := NormalizeDate(in); got != want {
+			t.Errorf("NormalizeDate(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

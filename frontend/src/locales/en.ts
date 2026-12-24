@@ -27,6 +27,9 @@ export const en: Record<string, string> = {
     "Hexo dependencies are not installed. Run npm install in the site folder.",
   "issue.git-not-repo":
     "This folder is not a Git repository, so deployment is unavailable. Run git init and add a remote if you want to deploy from here.",
+  "issue.hugo-missing": "Hugo was not found. Install Hugo and make sure hugo is on PATH (macOS: brew install hugo).",
+  "issue.jekyll-missing": "Jekyll / Bundler was not found. Install Ruby and Jekyll (gem install jekyll bundler) or check PATH.",
+  "issue.docusaurus-deps-missing": "Docusaurus dependencies are not installed. Run npm install in the site folder.",
 
   "hint.deps-missing":
     "Dependencies are missing or Node.js was not found: run npm install in the site folder",
@@ -77,7 +80,7 @@ export const en: Record<string, string> = {
   "create.layoutDraft": "Draft (not published)",
   "create.layoutPage": "Standalone page",
   "create.layoutHint":
-    "Content comes from the matching scaffold; post file names follow the site's new_post_name setting, and standalone pages are created at source/title/index.md.",
+    "Where files go follows the engine: Hexo uses source/_posts and scaffolds; Hugo uses content/posts (drafts carry draft: true); Jekyll creates _posts/YYYY-MM-DD-title.md; Docusaurus creates blog/YYYY-MM-DD-title.md.",
   "create.submit": "Create and write",
   "create.creating": "Creating…",
   "create.pageHint": "Page created. Add it to the theme menu to link it from the site navigation.",
@@ -165,7 +168,7 @@ export const en: Record<string, string> = {
   "editor.dateHint":
     "Format: YYYY-MM-DD HH:mm:ss. Changing the date changes the post URL (permalink includes the date).",
   "editor.descPlaceholder": "One or two sentences about this post…",
-  "editor.hidePost": "Hide this post (published: false)",
+  "editor.hidePost": "Hide this post (not published)",
   "editor.noExtra": "No other fields.",
   "editor.removeField": "Remove field",
   "editor.extraKeyPlaceholder": "key",
@@ -184,6 +187,7 @@ export const en: Record<string, string> = {
   "config.themeTitle": "Theme configuration",
   "config.tabForm": "Form",
   "config.tabRaw": "Raw YAML",
+  "config.tabRawToml": "Raw TOML",
   "config.reload": "Reload from disk",
   "config.loading": "Loading configuration…",
   "config.modified": "Modified",
@@ -199,6 +203,9 @@ export const en: Record<string, string> = {
   "config.openRaw": "Fix in raw YAML",
   "config.missingFile": "The configuration file does not exist yet; saving any field will create it.",
   "config.missingSchemaTitle": "No form for this theme yet",
+  "config.jsConfigTitle": "Docusaurus uses a JavaScript config file",
+  "config.jsConfigBody":
+    "Docusaurus stores its site config in docusaurus.config.js/ts; InkDesk does not edit that file yet. Change it in your editor and refresh here. Other engines use YAML/TOML forms.",
   "config.missingSchemaBody":
     "InkDesk v1 ships field descriptions for Hexo's site config and the NexT theme. The current theme is not covered; edit its config file with an external editor for now.",
   "config.listPlaceholder": "One item per line",
@@ -213,7 +220,7 @@ export const en: Record<string, string> = {
   "preview.running": "Running",
   "preview.stopped": "Stopped",
   "preview.localDesc":
-    "Starts hexo server for live local preview. It stops automatically when InkDesk quits.",
+    "Starts the engine's development server for live local preview. It stops automatically when InkDesk quits.",
   "preview.start": "Start preview",
   "preview.starting": "Starting…",
   "preview.includeDrafts": "Include drafts",
@@ -225,12 +232,14 @@ export const en: Record<string, string> = {
   "preview.openBrowser": "Open in browser",
   "preview.buildTitle": "Build site",
   "preview.buildDesc":
-    "Runs hexo generate to produce public/. Clean first removes the cache and old output, which is useful after large changes.",
+    "Runs the engine's build command to produce the static output (public/ for Hexo). Clean first removes the cache and old output, which is useful after large changes.",
   "preview.generate": "Generate",
   "preview.cleanGenerate": "Clean & generate",
   "preview.hexoDeploy": "hexo deploy",
   "preview.hexoDeployHint":
     "Runs hexo deploy (requires a deploy plugin configured in the site's _config.yml)",
+  "preview.engineDeploy": "Engine deploy",
+  "preview.engineDeployHint": "Runs the engine's built-in deploy command; when there is none, commit and push from the Deploy page",
   "preview.cancel": "Cancel",
   "preview.working": "Running",
   "preview.logs": "Output",

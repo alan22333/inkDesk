@@ -26,6 +26,9 @@ export const zh: Record<string, string> = {
   "issue.hexo-deps-missing": "还没有安装 Hexo 依赖。请在站点目录运行 npm install。",
   "issue.git-not-repo":
     "这个站点不是 Git 仓库，部署功能不可用。如需要，可在站点目录运行 git init 并关联远程仓库。",
+  "issue.hugo-missing": "没有找到 Hugo。请安装 Hugo 并确保 hugo 在 PATH 中（macOS：brew install hugo）。",
+  "issue.jekyll-missing": "没有找到 Jekyll / Bundler。请安装 Ruby 与 Jekyll（gem install jekyll bundler），或检查 PATH。",
+  "issue.docusaurus-deps-missing": "还没有安装 Docusaurus 依赖。请在站点目录运行 npm install。",
 
   "hint.deps-missing": "依赖没有安装或缺少 Node.js：在站点目录运行 npm install",
   "hint.port-in-use": "端口被占用：停止预览后重试，或关闭占用端口的程序",
@@ -73,7 +76,7 @@ export const zh: Record<string, string> = {
   "create.layoutDraft": "草稿（暂不发布）",
   "create.layoutPage": "独立页面",
   "create.layoutHint":
-    "内容来自 scaffolds 里的同名模板；文章的文件名遵循站点的 new_post_name 设置，独立页面生成在 source/标题/index.md。",
+    "文章、草稿与页面的位置由引擎约定：Hexo 使用 source/_posts 与 scaffolds 模板；Hugo 使用 content/posts（草稿写 draft: true）；Jekyll 生成 _posts/YYYY-MM-DD-标题.md；Docusaurus 生成 blog/YYYY-MM-DD-标题.md。",
   "create.submit": "创建并开始写作",
   "create.creating": "创建中…",
   "create.pageHint": "页面已创建。要在站点导航里看到它，需要把它加进主题菜单。",
@@ -161,7 +164,7 @@ export const zh: Record<string, string> = {
   "editor.dateHint":
     "格式：YYYY-MM-DD HH:mm:ss。修改日期会改变文章链接（permalink 含日期）。",
   "editor.descPlaceholder": "一两句话概括这篇文章…",
-  "editor.hidePost": "隐藏这篇文章（published: false）",
+  "editor.hidePost": "隐藏这篇文章（不发布）",
   "editor.noExtra": "没有其他字段。",
   "editor.removeField": "移除字段",
   "editor.extraKeyPlaceholder": "字段名",
@@ -180,6 +183,7 @@ export const zh: Record<string, string> = {
   "config.themeTitle": "主题配置",
   "config.tabForm": "表单",
   "config.tabRaw": "原始 YAML",
+  "config.tabRawToml": "原始 TOML",
   "config.reload": "重新读取",
   "config.loading": "正在读取配置…",
   "config.modified": "已修改",
@@ -195,6 +199,9 @@ export const zh: Record<string, string> = {
   "config.openRaw": "在原始 YAML 中修正",
   "config.missingFile": "配置文件还不存在，保存任意字段会新建它。",
   "config.missingSchemaTitle": "这个主题暂时没有可视化表单",
+  "config.jsConfigTitle": "Docusaurus 使用 JavaScript 配置文件",
+  "config.jsConfigBody":
+    "Docusaurus 的站点配置写在 docusaurus.config.js/ts 中，InkDesk 暂不支持可视化或原始文本编辑。请用编辑器直接修改该文件，改完回到这里刷新。其他引擎的站点配置支持 YAML/TOML 表单编辑。",
   "config.missingSchemaBody":
     "InkDesk v1 内置了 Hexo 站点配置和 NexT 主题的字段说明；当前主题不在支持列表中，请先用外部编辑器修改主题配置。",
   "config.listPlaceholder": "每行一项",
@@ -209,7 +216,7 @@ export const zh: Record<string, string> = {
   "preview.running": "运行中",
   "preview.stopped": "未启动",
   "preview.localDesc":
-    "启动 hexo server，在本地实时预览站点。退出应用时预览会自动停止。",
+    "启动当前引擎的本地服务器，在本地实时预览站点。退出应用时预览会自动停止。",
   "preview.start": "启动预览",
   "preview.starting": "启动中…",
   "preview.includeDrafts": "包含草稿",
@@ -221,12 +228,14 @@ export const zh: Record<string, string> = {
   "preview.openBrowser": "浏览器打开",
   "preview.buildTitle": "构建站点",
   "preview.buildDesc":
-    "运行 hexo generate 生成 public/ 目录。清理会先删除缓存与旧输出，通常用于大改动后。",
+    "运行当前引擎的构建命令生成静态输出目录（Hexo 为 public/）。清理会先删除缓存与旧输出，通常用于大改动后。",
   "preview.generate": "生成站点",
   "preview.cleanGenerate": "清理并生成",
   "preview.hexoDeploy": "hexo deploy",
   "preview.hexoDeployHint":
     "调用 hexo deploy（需要在站点 _config.yml 中配置 deploy 插件）",
+  "preview.engineDeploy": "引擎部署",
+  "preview.engineDeployHint": "调用当前引擎自带的部署命令；没有内置部署命令时请使用部署页的 Git 推送",
   "preview.cancel": "取消",
   "preview.working": "运行中",
   "preview.logs": "输出日志",

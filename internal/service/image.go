@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alan22333/inkdesk/internal/engine"
 	"github.com/alan22333/inkdesk/internal/image"
 )
 
@@ -54,9 +55,35 @@ func (s *ImageService) target() (image.Target, error) {
 			return image.Target{}, err
 		}
 		t.SiteRoot = site.root
-		t.SourceDir = site.paths().SourceDir
+		if lp, ok := site.eng.(engine.ImageLayoutProvider); ok {
+			l := lp.ImageLayout(site.root, st.Image.LocalDir)
+			t.Dir, t.URLPrefix = l.Dir, l.URLPrefix
+		} else {
+			t.SourceDir = site.paths().SourceDir
+		}
 	}
 	return t, nil
+}
+
+// imageDirCandidate maps an uploaded-image URL (e.g. "/images/2026/12/a.png")
+// to the folder the engine stores local images in.
+func imageDirCandidate(site *openSite, localDir, clean string) string {
+	lp, ok := site.eng.(engine.ImageLayoutProvider)
+	if !ok {
+		return ""
+	}
+	layout := lp.ImageLayout(site.root, localDir)
+	prefix := strings.Trim(layout.URLPrefix, "/")
+	if prefix == "" || layout.Dir == "" {
+		return ""
+	}
+	if clean == prefix {
+		return layout.Dir
+	}
+	if rest, ok := strings.CutPrefix(clean, prefix+"/"); ok {
+		return path.Join(layout.Dir, rest)
+	}
+	return ""
 }
 
 func decodeDataURL(dataURL string) ([]byte, error) {
@@ -91,6 +118,9 @@ func (s *ImageService) ReadImage(urlPath string) (string, error) {
 	}
 	if paths.PublicDir != "" {
 		candidates = append(candidates, path.Join(paths.PublicDir, clean))
+	}
+	if c := imageDirCandidate(site, s.core.st.Get().Image.LocalDir, clean); c != "" {
+		candidates = append(candidates, c)
 	}
 	return findImage(site, candidates, urlPath)
 }
@@ -134,6 +164,9 @@ func (s *ImageService) ReadImageFrom(postPath string, src string) (string, error
 		}
 		if paths.PublicDir != "" {
 			candidates = append(candidates, path.Join(paths.PublicDir, clean))
+		}
+		if c := imageDirCandidate(site, s.core.st.Get().Image.LocalDir, clean); c != "" {
+			candidates = append(candidates, c)
 		}
 	}
 	return findImage(site, candidates, src)

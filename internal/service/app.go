@@ -72,7 +72,7 @@ func (s *AppService) OpenSite(path string) (SiteInfo, error) {
 	}
 	eng, ok := engine.Detect(abs)
 	if !ok {
-		return SiteInfo{}, errf("site.unknown", "InkDesk 目前支持 Hexo 站点：目录里应当有 _config.yml 和 package.json", "这个目录看起来不是 Hexo 博客")
+		return SiteInfo{}, errf("site.unknown", "支持 Hexo（_config.yml + package.json）、Hugo（hugo.toml/hugo.yaml）、Jekyll（_config.yml）与 Docusaurus（docusaurus.config.js / package.json）站点", "这个目录看起来不是受支持的博客")
 	}
 	s.core.stopPreview()
 	s.core.mu.Lock()

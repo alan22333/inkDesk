@@ -63,6 +63,7 @@ function fileToDataURL(file: File): Promise<string> {
 export default function EditorPage({ path }: { path: string }) {
   const { t } = useTranslation();
   const closePost = useApp((s) => s.closePost);
+  const site = useApp((s) => s.site);
   const go = useApp((s) => s.go);
   const openPost = useApp((s) => s.openPost);
   const toast = useApp((s) => s.toast);
@@ -514,7 +515,7 @@ export default function EditorPage({ path }: { path: string }) {
               {t("editor.publishDraft")}
             </button>
           )}
-          {!detail.draft && !detail.page && (
+          {!detail.draft && !detail.page && !!site?.paths?.drafts && (
             <button
               type="button"
               className={btn}

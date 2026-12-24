@@ -6,7 +6,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/BurntSushi/toml"
 	"github.com/alan22333/inkdesk/internal/engine"
+	"github.com/alan22333/inkdesk/internal/tomlio"
 	"github.com/alan22333/inkdesk/internal/yamlio"
 	"gopkg.in/yaml.v3"
 )
@@ -72,12 +74,16 @@ func (s *ConfigService) read(site *openSite, sc engine.ConfigSchema) ConfigFile 
 	}
 	cf.Exists = true
 	cf.Raw = string(raw)
-	doc, err := yamlio.Load(cf.Raw)
+	doc, err := loadConfigDoc(sc.File, cf.Raw)
 	if err != nil {
 		cf.Error = err.Error()
 		return cf
 	}
-	cf.Comments = collectComments(cf.Raw)
+	if isTOMLConfig(sc.File) {
+		cf.Comments = map[string]string{}
+	} else {
+		cf.Comments = collectComments(cf.Raw)
+	}
 	for _, g := range sc.Groups {
 		for _, f := range g.Fields {
 			cf.Values = append(cf.Values, readValue(doc, f))
@@ -86,7 +92,30 @@ func (s *ConfigService) read(site *openSite, sc engine.ConfigSchema) ConfigFile 
 	return cf
 }
 
-func readValue(doc *yamlio.Doc, f engine.Field) ConfigValue {
+// configDoc is the document interface shared by YAML and TOML configs.
+type configDoc interface {
+	Node(path ...string) *yaml.Node
+	Keys(path ...string) []string
+	Raw(path ...string) string
+	Set(path []string, v any) error
+	SetRaw(path []string, raw string) error
+	SetNode(path []string, val *yaml.Node) error
+	Delete(path []string) error
+	Text() string
+}
+
+func isTOMLConfig(file string) bool {
+	return strings.HasSuffix(strings.ToLower(file), ".toml")
+}
+
+func loadConfigDoc(file, text string) (configDoc, error) {
+	if isTOMLConfig(file) {
+		return tomlio.Load(text)
+	}
+	return yamlio.Load(text)
+}
+
+func readValue(doc configDoc, f engine.Field) ConfigValue {
 	cv := ConfigValue{Path: f.Path}
 	n := doc.Node(f.Path...)
 	if n == nil {
@@ -222,7 +251,7 @@ func (s *ConfigService) SetValue(schemaID string, path []string, value any) (Con
 	if cf.Error != "" {
 		return ConfigFile{}, errf("config.parse", "修正原始 YAML 中的语法错误后再用表单编辑", "配置文件当前无法解析：%s", cf.Error)
 	}
-	doc, err := yamlio.Load(cf.Raw)
+	doc, err := loadConfigDoc(sc.File, cf.Raw)
 	if err != nil {
 		return ConfigFile{}, errf("config.parse", "", "配置文件当前无法解析：%v", err)
 	}
@@ -358,12 +387,19 @@ func (s *ConfigService) SaveRaw(schemaID string, raw string) (ConfigFile, error)
 		return ConfigFile{}, err
 	}
 	if strings.TrimSpace(raw) != "" {
-		var doc yaml.Node
-		if err := yaml.Unmarshal([]byte(raw), &doc); err != nil {
-			return ConfigFile{}, errf("config.yaml", "根据错误提示的行号修正 YAML 语法", "YAML 语法错误：%v", err)
-		}
-		if len(doc.Content) > 0 && doc.Content[0].Kind != yaml.MappingNode {
-			return ConfigFile{}, errf("config.yaml", "配置文件顶层应为 键: 值 的映射", "YAML 的顶层必须是一个映射")
+		if isTOMLConfig(sc.File) {
+			var data map[string]any
+			if _, err := toml.Decode(raw, &data); err != nil {
+				return ConfigFile{}, errf("config.toml", "根据错误提示修正 TOML 语法", "TOML 语法错误：%v", err)
+			}
+		} else {
+			var doc yaml.Node
+			if err := yaml.Unmarshal([]byte(raw), &doc); err != nil {
+				return ConfigFile{}, errf("config.yaml", "根据错误提示的行号修正 YAML 语法", "YAML 语法错误：%v", err)
+			}
+			if len(doc.Content) > 0 && doc.Content[0].Kind != yaml.MappingNode {
+				return ConfigFile{}, errf("config.yaml", "配置文件顶层应为 键: 值 的映射", "YAML 的顶层必须是一个映射")
+			}
 		}
 	}
 	cf := s.read(site, sc)
@@ -396,7 +432,7 @@ func (s *ConfigService) AddMenuItem(key string, value string) (ConfigFile, error
 	if cf.Error != "" {
 		return ConfigFile{}, errf("config.parse", "修正原始 YAML 中的语法错误后再添加菜单项", "主题配置当前无法解析：%s", cf.Error)
 	}
-	doc, err := yamlio.Load(cf.Raw)
+	doc, err := loadConfigDoc(sc.File, cf.Raw)
 	if err != nil {
 		return ConfigFile{}, errf("config.parse", "", "主题配置当前无法解析：%v", err)
 	}

@@ -8,13 +8,19 @@ import (
 	"testing"
 
 	"github.com/alan22333/inkdesk/internal/engine"
+	"github.com/alan22333/inkdesk/internal/engine/docusaurus"
 	"github.com/alan22333/inkdesk/internal/engine/hexo"
+	"github.com/alan22333/inkdesk/internal/engine/hugo"
+	"github.com/alan22333/inkdesk/internal/engine/jekyll"
 	"github.com/alan22333/inkdesk/internal/post"
 	"github.com/alan22333/inkdesk/internal/settings"
 )
 
 func TestMain(m *testing.M) {
 	engine.Register(&hexo.Hexo{})
+	engine.Register(&hugo.Hugo{})
+	engine.Register(&jekyll.Jekyll{})
+	engine.Register(&docusaurus.Docusaurus{})
 	os.Exit(m.Run())
 }
 

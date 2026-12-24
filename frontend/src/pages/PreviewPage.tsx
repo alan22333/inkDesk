@@ -22,6 +22,7 @@ import { showError } from "../actions";
 import { ErrorBox } from "../components/ErrorBox";
 import { errorInfo, hintText, type ErrorInfo } from "../lib/errors";
 import { badge, btn, btnPrimary, iconBtn } from "../lib/ui";
+import { useApp } from "../store";
 
 interface LogLine {
   job: string;
@@ -35,6 +36,7 @@ const MAX_LOGS = 1500;
 
 export default function PreviewPage() {
   const { t } = useTranslation();
+  const engine = useApp((s) => s.site?.engine);
   const [info, setInfo] = useState<PreviewInfo | null>(null);
   const [logs, setLogs] = useState<LogLine[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -310,7 +312,7 @@ export default function PreviewPage() {
               <button
                 type="button"
                 className={btn}
-                title={t("preview.hexoDeployHint")}
+                title={t(engine === "hexo" ? "preview.hexoDeployHint" : "preview.engineDeployHint")}
                 onClick={() => void runJob("deploy")}
                 disabled={busy !== null}
               >
@@ -319,7 +321,7 @@ export default function PreviewPage() {
                 ) : (
                   <Rocket size={14} />
                 )}
-                {t("preview.hexoDeploy")}
+                {engine === "hexo" ? t("preview.hexoDeploy") : t("preview.engineDeploy")}
               </button>
               {jobBusy && (
                 <button type="button" className={btn} onClick={() => void cancelJob()}>

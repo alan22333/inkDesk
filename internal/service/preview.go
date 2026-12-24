@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/alan22333/inkdesk/internal/engine"
 	"github.com/alan22333/inkdesk/internal/runner"
 )
 
@@ -220,18 +221,24 @@ func (s *PreviewService) Build(clean bool) (JobResult, error) {
 	var out strings.Builder
 	exit := 0
 	if clean {
-		cmd, err := site.eng.CleanCommand(site.root)
-		if err != nil {
-			return JobResult{}, errf("build.clean", "在站点目录运行 npm install 安装依赖", "无法清理：%v", err)
-		}
-		res, err := runner.Run(ctx, cmd, onLine)
-		if err != nil {
-			return JobResult{}, s.jobErr(ctx, "build", err)
-		}
-		out.WriteString(res.Output)
-		exit = res.ExitCode
-		if exit != 0 {
-			return finishJob(s, "build", out.String(), exit, start), nil
+		if cl, ok := site.eng.(engine.Cleaner); ok {
+			if err := cl.Clean(site.root); err != nil {
+				return JobResult{}, errf("build.clean", "", "清理生成结果失败：%v", err)
+			}
+		} else {
+			cmd, err := site.eng.CleanCommand(site.root)
+			if err != nil {
+				return JobResult{}, errf("build.clean", "在站点目录运行 npm install 安装依赖", "无法清理：%v", err)
+			}
+			res, err := runner.Run(ctx, cmd, onLine)
+			if err != nil {
+				return JobResult{}, s.jobErr(ctx, "build", err)
+			}
+			out.WriteString(res.Output)
+			exit = res.ExitCode
+			if exit != 0 {
+				return finishJob(s, "build", out.String(), exit, start), nil
+			}
 		}
 	}
 	cmd, err := site.eng.BuildCommand(site.root)
@@ -304,7 +311,7 @@ func (s *PreviewService) Deploy() (JobResult, error) {
 	}()
 	cmd, err := site.eng.DeployCommand(site.root)
 	if err != nil {
-		return JobResult{}, errf("deploy.config", "在 _config.yml 的 deploy.type 中配置部署插件", "无法部署：%v", err)
+		return JobResult{}, errf("deploy.config", "当前引擎没有内置部署命令时，请使用部署页的 Git 提交并推送", "无法运行引擎自带的部署命令：%v", err)
 	}
 	onLine := func(l runner.Line) {
 		s.core.emit(EventJobLine, JobLine{Job: "deploy", Stream: l.Stream, Text: l.Text})

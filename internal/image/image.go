@@ -34,6 +34,11 @@ type Target struct {
 	SiteRoot  string
 	SourceDir string // relative, e.g. "source"
 	LocalDir  string // relative to the source dir, e.g. "images"
+	// Dir and URLPrefix, when set, override SourceDir/LocalDir: Dir is the
+	// site-relative folder that holds images (e.g. "static/images") and
+	// URLPrefix the URL that maps to it (e.g. "/images").
+	Dir       string
+	URLPrefix string
 	Endpoint  Endpoint
 	Client    *http.Client
 }
@@ -78,16 +83,25 @@ func saveLocal(data []byte, filename string, t Target, now time.Time) (Stored, e
 	if t.SiteRoot == "" {
 		return Stored{}, errors.New("没有打开的站点")
 	}
-	sourceDir := t.SourceDir
-	if sourceDir == "" {
-		sourceDir = "source"
-	}
 	localDir := strings.Trim(t.LocalDir, "/")
 	if localDir == "" {
 		localDir = "images"
 	}
+	baseDir := t.Dir
+	urlPrefix := strings.TrimRight(t.URLPrefix, "/")
+	if baseDir == "" {
+		sourceDir := t.SourceDir
+		if sourceDir == "" {
+			sourceDir = "source"
+		}
+		baseDir = path.Join(sourceDir, localDir)
+		urlPrefix = "/" + localDir
+	}
+	if urlPrefix != "" && !strings.HasPrefix(urlPrefix, "/") {
+		urlPrefix = "/" + urlPrefix
+	}
 	year, month := now.Format("2006"), now.Format("01")
-	dir := filepath.Join(t.SiteRoot, filepath.FromSlash(sourceDir), filepath.FromSlash(localDir), year, month)
+	dir := filepath.Join(t.SiteRoot, filepath.FromSlash(baseDir), year, month)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return Stored{}, fmt.Errorf("无法创建图片目录: %w", err)
 	}
@@ -96,8 +110,8 @@ func saveLocal(data []byte, filename string, t Target, now time.Time) (Stored, e
 	if err := os.WriteFile(abs, data, 0o644); err != nil {
 		return Stored{}, fmt.Errorf("写入图片失败: %w", err)
 	}
-	urlPath := "/" + path.Join(localDir, year, month, name)
-	relPath := path.Join(sourceDir, localDir, year, month, name)
+	urlPath := "/" + path.Join(strings.TrimPrefix(urlPrefix, "/"), year, month, name)
+	relPath := path.Join(baseDir, year, month, name)
 	return Stored{URL: urlPath, Path: relPath}, nil
 }
 

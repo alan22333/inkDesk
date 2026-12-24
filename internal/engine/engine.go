@@ -1,7 +1,7 @@
 // Package engine defines the adapter between InkDesk and a static site
 // generator. The kernel and the UI know only these types; everything that
-// depends on a particular generator (Hexo today, Hugo and Jekyll later)
-// lives in an implementation of Engine.
+// depends on a particular generator (Hexo, Hugo, Jekyll, Docusaurus) lives in
+// an implementation of Engine.
 package engine
 
 import (
@@ -126,6 +126,46 @@ type Engine interface {
 	// DeployCommand runs the engine's own deploy step, when one is
 	// configured.
 	DeployCommand(root string) (runner.Cmd, error)
+}
+
+// HiddenRule tells the post reader which front matter key marks a post as
+// hidden. The default is {Key: "published", HiddenValue: false}; Hugo and
+// Docusaurus use {Key: "draft", HiddenValue: true}.
+type HiddenRule struct {
+	Key         string
+	HiddenValue bool
+}
+
+// HiddenRuleProvider is implemented by engines whose front matter dialect is
+// not the default `published: false`.
+type HiddenRuleProvider interface {
+	HiddenRule() HiddenRule
+}
+
+// ImageLayout locates where a site keeps local images and how their URLs map
+// to that folder (e.g. Hugo: static/images -> /images).
+type ImageLayout struct {
+	Dir       string // site-relative folder, including the user's local dir
+	URLPrefix string // URL prefix, without trailing slash, e.g. "/images"
+}
+
+// ImageLayoutProvider lets an engine choose the image folder. Engines without
+// it fall back to <SourceDir>/<localDir>.
+type ImageLayoutProvider interface {
+	ImageLayout(root string, localDir string) ImageLayout
+}
+
+// Cleaner is an optional interface for engines that clean generated output
+// without an external command.
+type Cleaner interface {
+	Clean(root string) error
+}
+
+// DraftPathResolver is implemented by engines whose draft-to-post move
+// changes the file name (Jekyll adds the YYYY-MM-DD- prefix).
+type DraftPathResolver interface {
+	PublishedDraftPath(root string, draftRel string) (string, error)
+	UnpublishedPostPath(root string, postRel string) (string, error)
 }
 
 var registry []Engine

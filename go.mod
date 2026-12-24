@@ -3,6 +3,7 @@ module github.com/alan22333/inkdesk
 go 1.26.0
 
 require (
+	github.com/BurntSushi/toml v1.6.0
 	github.com/wailsapp/wails/v3 v3.1.0
 	gopkg.in/yaml.v3 v3.0.1
 )

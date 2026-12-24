@@ -21,3 +21,7 @@ func nodeCandidates(home string) []string {
 }
 
 func nodeHelp() string { return " (or your package manager, e.g. sudo apt install nodejs npm)." }
+
+func commonBinDirs() []string {
+	return []string{"/usr/local/bin", "/usr/bin", "/home/linuxbrew/.linuxbrew/bin", "/snap/bin"}
+}

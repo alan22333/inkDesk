@@ -88,6 +88,7 @@ export const KNOWN_FIELD_KEYS = [
   "categories",
   "toc",
   "published",
+  "draft",
 ];
 
 export function extraKeyProblem(key: string, existing: Extra[]): string {

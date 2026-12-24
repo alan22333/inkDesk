@@ -37,3 +37,7 @@ func nodeCandidates(home string) []string {
 func nodeHelp() string {
 	return ". nvm-windows, Volta, fnm and Scoop installs are detected automatically."
 }
+
+func commonBinDirs() []string {
+	return nil
+}

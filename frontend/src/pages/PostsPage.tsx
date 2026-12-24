@@ -177,6 +177,7 @@ function CreateDialog({
   onCreated: (d: PostDetail) => void;
 }) {
   const { t } = useTranslation();
+  const engine = useApp((s) => s.site?.engine);
   const [title, setTitle] = useState("");
   const [layout, setLayout] = useState("post");
   const [busy, setBusy] = useState(false);
@@ -228,7 +229,9 @@ function CreateDialog({
           >
             <option value="post">{t("create.layoutPost")}</option>
             <option value="draft">{t("create.layoutDraft")}</option>
-            <option value="page">{t("create.layoutPage")}</option>
+            {engine !== "docusaurus" && (
+              <option value="page">{t("create.layoutPage")}</option>
+            )}
           </select>
           <span className="mt-1 block text-[11px] text-faint">{t("create.layoutHint")}</span>
         </label>
@@ -742,7 +745,7 @@ export default function PostsPage() {
           onClose={() => setCreating(false)}
           onCreated={(d) => {
             setCreating(false);
-            if (d.page) {
+            if (d.page && site?.engine === "hexo") {
               const url = d.url || pageURLFromPath(d.path);
               const name = (d.title || t("posts.pageBadge")).trim();
               toast("info", t("create.pageHint"), undefined, {

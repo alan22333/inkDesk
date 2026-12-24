@@ -6,7 +6,7 @@
 
 给 Hexo 这类静态博客一个通用、开源、离线的桌面工作台：文章管理 + 写作、配置可视化编辑、本地预览/构建、Git 提交与部署，四件事集中在一个应用里。数据全部留在本地文件系统上；不引入在线服务依赖（不依赖 Decap/Netlify Identity 之类的在线 CMS）。
 
-**v1 范围**：只实现 Hexo 引擎；内核按「适配器」设计，为 Hugo / Jekyll 预留（见 `docs/adapters.md`）。
+**引擎范围**：内置 Hexo、Hugo、Jekyll、Docusaurus 四个适配器；内核按「适配器」设计，可继续扩展 VitePress / Astro 等（见 `docs/adapters.md`）。
 
 ## 技术选型
 
@@ -16,6 +16,7 @@
 | 前端 | React 18 + TypeScript + Vite | 生态成熟；CodeMirror 6 / markdown-it / KaTeX 对齐博客栈 |
 | 状态 / 样式 / i18n | zustand / Tailwind CSS v4 / react-i18next | 轻量；CSS `light-dark()` 变量做纸墨主题，浅色 / 深色 / 跟随系统可切换 |
 | YAML | gopkg.in/yaml.v3（Node API） | 保注释的节点级编辑 |
+| 引擎 | Hexo / Hugo / Jekyll / Docusaurus 适配器 | 统一 `engine.Engine`；配置/ Front Matter 支持 YAML 与 TOML（`yamlio` / `tomlio`） |
 | Git | 调用系统 `git` | 与用户现有凭证、SSH、配置完全兼容；`go-git` 认证场景问题多 |
 | 密钥 | 暂存于应用设置文件（钥匙串留待后续） | v1 简化 |
 
@@ -111,7 +112,7 @@ engine.Engine 接口 ── hexo（v1） / hugo（规划） / jekyll（规划）
 
 ## 测试
 
-- Go 单元测试：yamlio（含真实配置的逐字节属性测试）、post（含 105 篇真实语料往返，`INKDESK_TEST_BLOG` 门控）、runner、git（临时仓库 + 本地 bare 远程）、hexo（含真实语料 URL 对照）、settings、image、service（fixture 站点上的完整服务流程）。
+- Go 单元测试：yamlio / tomlio（保注释编辑）、post（含 TOML Front Matter、`draft: true` 方言、105 篇真实语料往返）、runner、git、hexo / hugo / jekyll / docusaurus 适配器（Detect、Paths、NewPost、PostURL、命令、Clean、Health）、settings、image、service（四个引擎在 fixture 站点上的完整流程）。
 - 前端 Vitest：筛选排序、Front Matter 脏检查与日期/分类/标签辅助、提交信息建议与 diff 行分类、请求头解析、外观归一化、站内图片路径判断。
 - 端到端：`TestE2ECopy`（`INKDESK_E2E_DIR` 门控）在真实博客的副本上跑：列表、正文保存只动正文、配置改标题只改一行且注释保留、hexo generate、hexo server + HTTP 200、重命名 URL 警告、新建/删除、图片保存、提交并推送到本地 bare 远程。
 - 手工：在 `~/dev/inkdesk-e2e/my-blog` 副本上用打包后的应用验证列表、写作（含摘要条与预览）、配置表单、新建页面、删除到回收站、浅色 / 深色 / 跟随系统外观与实机开关、预览中的站内图片。
@@ -119,7 +120,7 @@ engine.Engine 接口 ── hexo（v1） / hugo（规划） / jekyll（规划）
 
 ## 后续
 
-- Hugo / Jekyll 适配器；TOML 保注释编辑。
+- VitePress / Astro 适配器；Docusaurus JS/TS 配置编辑。
 - 图床请求头接入系统钥匙串；更多图床协议。
 - Markdown 预览补齐 `markdown-it-attrs` / 脚注等常用插件。
 - 多站点窗口、草稿与已发布文章互转增强、Windows/Linux 打包验证。

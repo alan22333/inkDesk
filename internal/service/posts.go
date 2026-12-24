@@ -26,6 +26,16 @@ type PostService struct {
 
 func NewPostService(core *Core) *PostService { return &PostService{core: core} }
 
+// parsePost reads front matter using the engine's visibility dialect.
+func parsePost(eng engine.Engine, raw []byte) (*post.Post, error) {
+	if hp, ok := eng.(engine.HiddenRuleProvider); ok {
+		if r := hp.HiddenRule(); r.Key != "" {
+			return post.ParseWith(raw, post.Options{HiddenKey: r.Key, HiddenValue: r.HiddenValue})
+		}
+	}
+	return post.ParseWith(raw, post.Options{})
+}
+
 // PostSummary is one row of the post list.
 type PostSummary struct {
 	Path       string         `json:"path"` // relative to the site root
@@ -136,7 +146,17 @@ func (s *PostService) List() ([]PostSummary, error) {
 	}
 	// Pages are Markdown files below source/ outside _posts and _drafts.
 	if paths.SourceDir != "" {
-		out = append(out, s.walkMarkdown(site, paths.SourceDir, kindPage)...)
+		seen := make(map[string]bool, len(out))
+		for _, p := range out {
+			seen[p.Path] = true
+		}
+		for _, p := range s.walkMarkdown(site, paths.SourceDir, kindPage) {
+			if seen[p.Path] {
+				continue
+			}
+			seen[p.Path] = true
+			out = append(out, p)
+		}
 	}
 	return out, nil
 }
@@ -145,6 +165,7 @@ func (s *PostService) List() ([]PostSummary, error) {
 // underscore-prefixed entries (which includes _posts and _drafts).
 func (s *PostService) walkMarkdown(site *openSite, dir string, kind postKind) []PostSummary {
 	root := site.abs(dir)
+	paths := site.paths()
 	out := []PostSummary{}
 	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
@@ -154,6 +175,18 @@ func (s *PostService) walkMarkdown(site *openSite, dir string, kind postKind) []
 		if d.IsDir() {
 			if p != root && (strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_")) {
 				return filepath.SkipDir
+			}
+			if p != root && kind == kindPage {
+				// Pages never include posts, drafts, or dependency folders.
+				if name == "node_modules" || name == "vendor" {
+					return filepath.SkipDir
+				}
+				if relOS, rerr := filepath.Rel(site.root, p); rerr == nil {
+					rel := filepath.ToSlash(relOS)
+					if rel == paths.Posts || rel == paths.Drafts {
+						return filepath.SkipDir
+					}
+				}
 			}
 			return nil
 		}
@@ -186,7 +219,7 @@ func (s *PostService) summarize(site *openSite, rel string, kind postKind) PostS
 		sum.Size = fi.Size()
 		sum.ModTime = fi.ModTime().UnixMilli()
 	}
-	p, err := post.Parse(raw)
+	p, err := parsePost(site.eng, raw)
 	if err != nil {
 		sum.Title = titleFromFile(rel)
 		sum.Broken = err.Error()
@@ -271,7 +304,7 @@ func (s *PostService) Get(rel string) (PostDetail, error) {
 }
 
 func (s *PostService) detailFrom(site *openSite, rel string, kind postKind, raw []byte) (PostDetail, error) {
-	p, err := post.Parse(raw)
+	p, err := parsePost(site.eng, raw)
 	if err != nil {
 		return PostDetail{}, errf("post.parse", "请检查 Front Matter 的 YAML 语法", "这篇文章的 Front Matter 无法解析：%v", err)
 	}
@@ -316,13 +349,29 @@ func (s *PostService) checkPostPath(site *openSite, rel string) (clean string, k
 // isPageRel reports whether clean is a Markdown page below the source dir:
 // not inside an underscore/dot entry, and with a Markdown extension.
 func isPageRel(paths engine.Paths, clean string) bool {
-	rest, ok := strings.CutPrefix(clean, paths.SourceDir+"/")
-	if !ok || rest == "" {
+	if paths.SourceDir == "" {
 		return false
+	}
+	if paths.Posts != "" && (clean == paths.Posts || strings.HasPrefix(clean, paths.Posts+"/")) {
+		return false
+	}
+	if paths.Drafts != "" && (clean == paths.Drafts || strings.HasPrefix(clean, paths.Drafts+"/")) {
+		return false
+	}
+	rest := clean
+	if paths.SourceDir != "." {
+		var ok bool
+		rest, ok = strings.CutPrefix(clean, paths.SourceDir+"/")
+		if !ok || rest == "" {
+			return false
+		}
 	}
 	segments := strings.Split(rest, "/")
 	for _, seg := range segments {
 		if seg == "" || strings.HasPrefix(seg, ".") || strings.HasPrefix(seg, "_") {
+			return false
+		}
+		if paths.SourceDir == "." && (seg == "node_modules" || seg == "vendor") {
 			return false
 		}
 	}
@@ -338,8 +387,8 @@ func isDirPage(rel string) bool {
 
 // applySaveRequest parses raw and overlays the editor state on it. It does
 // not touch the disk; Save and SaveConflictCopy share it.
-func applySaveRequest(raw []byte, req SavePostRequest) ([]byte, error) {
-	p, err := post.Parse(raw)
+func applySaveRequest(eng engine.Engine, raw []byte, req SavePostRequest) ([]byte, error) {
+	p, err := parsePost(eng, raw)
 	if err != nil {
 		return nil, errf("post.parse", "请检查 Front Matter 的 YAML 语法", "这篇文章的 Front Matter 无法解析：%v", err)
 	}
@@ -407,7 +456,7 @@ func (s *PostService) Save(req SavePostRequest) (PostDetail, error) {
 		return PostDetail{}, errf("post.conflict", "文件在磁盘上已被其他程序修改。重新加载后会看到最新内容。",
 			"这篇文章在打开后被外部修改了")
 	}
-	out, err := applySaveRequest(raw, req)
+	out, err := applySaveRequest(site.eng, raw, req)
 	if err != nil {
 		return PostDetail{}, err
 	}
@@ -438,7 +487,7 @@ func (s *PostService) SaveConflictCopy(req SavePostRequest) (string, error) {
 	if err != nil {
 		return "", errf("post.read", "", "无法读取文章：%v", err)
 	}
-	out, err := applySaveRequest(raw, req)
+	out, err := applySaveRequest(site.eng, raw, req)
 	if err != nil {
 		return "", err
 	}
@@ -506,7 +555,7 @@ func (s *PostService) PreviewRename(req RenameRequest) (RenamePreview, error) {
 	if err != nil {
 		return pv, nil
 	}
-	p, err := post.Parse(raw)
+	p, err := parsePost(site.eng, raw)
 	if err != nil || kind == kindDraft {
 		return pv, nil
 	}
@@ -533,7 +582,7 @@ func renamedRel(kind postKind, sourceDir, rel, newName string) (string, string) 
 		return "", "文件名不能包含路径分隔符"
 	}
 	if strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
-		return "", "Hexo 会忽略以 . 或 _ 开头的文件"
+		return "", "文件名不能以 . 或 _ 开头"
 	}
 	if kind == kindPage && isDirPage(rel) && path.Dir(rel) != sourceDir {
 		// Swap the page's own folder for the new name, keeping its parent.
@@ -626,6 +675,39 @@ func (s *PostService) Delete(rel string) (string, error) {
 	return where, nil
 }
 
+// publishedDraftTarget asks the engine where a published draft belongs; most
+// engines just move the file to _posts with the same name, Jekyll adds the
+// YYYY-MM-DD- prefix its _posts require.
+func publishedDraftTarget(site *openSite, clean string) (string, error) {
+	if r, ok := site.eng.(engine.DraftPathResolver); ok {
+		p, err := r.PublishedDraftPath(site.root, clean)
+		if err != nil {
+			return "", errf("post.publish", "", "无法计算发布后的文件名：%v", err)
+		}
+		return cleanRel(p)
+	}
+	paths := site.paths()
+	if paths.Posts == "" || paths.Drafts == "" {
+		return "", errf("post.publish", "", "站点没有草稿或文章目录")
+	}
+	return path.Join(paths.Posts, strings.TrimPrefix(clean, paths.Drafts+"/")), nil
+}
+
+func unpublishedPostTarget(site *openSite, clean string) (string, error) {
+	if r, ok := site.eng.(engine.DraftPathResolver); ok {
+		p, err := r.UnpublishedPostPath(site.root, clean)
+		if err != nil {
+			return "", errf("post.unpublish", "", "无法计算退回草稿后的文件名：%v", err)
+		}
+		return cleanRel(p)
+	}
+	paths := site.paths()
+	if paths.Posts == "" || paths.Drafts == "" {
+		return "", errf("post.unpublish", "", "站点没有草稿目录")
+	}
+	return path.Join(paths.Drafts, strings.TrimPrefix(clean, paths.Posts+"/")), nil
+}
+
 // Publish moves a draft from _drafts to _posts.
 func (s *PostService) Publish(rel string) (PostDetail, error) {
 	site, err := s.core.open()
@@ -639,8 +721,13 @@ func (s *PostService) Publish(rel string) (PostDetail, error) {
 	if kind != kindDraft {
 		return PostDetail{}, errf("post.publish", "", "这篇文章不在草稿目录中")
 	}
-	paths := site.paths()
-	newRel := path.Join(paths.Posts, strings.TrimPrefix(clean, paths.Drafts+"/"))
+	if site.paths().Posts == "" {
+		return PostDetail{}, errf("post.publish", "", "站点没有文章目录")
+	}
+	newRel, err := publishedDraftTarget(site, clean)
+	if err != nil {
+		return PostDetail{}, err
+	}
 	if _, err := os.Stat(site.abs(newRel)); err == nil {
 		return PostDetail{}, errf("post.exists", "先处理 _posts 中的同名文件", "文件已存在：%s", newRel)
 	}
@@ -671,11 +758,10 @@ func (s *PostService) Unpublish(rel string) (PostDetail, error) {
 	if kind != kindPost {
 		return PostDetail{}, errf("post.unpublish", "", "只有 _posts 中的文章可以退回草稿")
 	}
-	paths := site.paths()
-	if paths.Drafts == "" {
-		return PostDetail{}, errf("post.unpublish", "", "站点没有草稿目录")
+	newRel, err := unpublishedPostTarget(site, clean)
+	if err != nil {
+		return PostDetail{}, err
 	}
-	newRel := path.Join(paths.Drafts, strings.TrimPrefix(clean, paths.Posts+"/"))
 	if _, err := os.Stat(site.abs(newRel)); err == nil {
 		return PostDetail{}, errf("post.exists", "先处理 _drafts 中的同名文件", "文件已存在：%s", newRel)
 	}
@@ -778,7 +864,7 @@ func (s *PostService) SearchBodies(query string) ([]string, error) {
 		if err != nil {
 			continue
 		}
-		p, err := post.Parse(raw)
+		p, err := parsePost(site.eng, raw)
 		if err != nil {
 			continue
 		}

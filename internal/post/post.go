@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alan22333/inkdesk/internal/tomlio"
 	"github.com/alan22333/inkdesk/internal/yamlio"
 	"gopkg.in/yaml.v3"
 )
@@ -27,6 +28,67 @@ const DateLayout = "2006-01-02 15:04:05"
 var knownKeys = []string{"title", "description", "date", "tags", "categories", "toc", "published"}
 
 var isKnown = func(key string) bool { return slices.Contains(knownKeys, key) }
+
+// Options selects the front matter dialect of an engine. The zero value is
+// the Hexo/Jekyll convention: `published: false` hides a post. Engines such
+// as Hugo and Docusaurus use `draft: true` instead; HiddenKey / HiddenValue
+// describe which key and value mean "hidden".
+type Options struct {
+	HiddenKey   string
+	HiddenValue bool
+}
+
+func (o Options) normalized() Options {
+	if o.HiddenKey == "" {
+		o.HiddenKey = "published"
+		o.HiddenValue = false
+	}
+	return o
+}
+
+// fmDoc is the document interface behind the front matter block. YAML and
+// TOML front matter share it so the rest of the post logic stays format
+// agnostic.
+type fmDoc interface {
+	Keys() []string
+	Node(key string) *yaml.Node
+	Raw(key string) string
+	Set(path []string, v any) error
+	SetRaw(path []string, raw string) error
+	SetNode(path []string, val *yaml.Node) error
+	Delete(path []string) error
+	Text() string
+}
+
+type yamlFront struct{ d *yamlio.Doc }
+
+func (y yamlFront) Keys() []string                 { return y.d.Keys() }
+func (y yamlFront) Node(key string) *yaml.Node     { return y.d.Node(key) }
+func (y yamlFront) Raw(key string) string          { return y.d.Raw(key) }
+func (y yamlFront) Set(path []string, v any) error { return y.d.Set(path, v) }
+func (y yamlFront) SetRaw(path []string, raw string) error {
+	return y.d.SetRaw(path, raw)
+}
+func (y yamlFront) SetNode(path []string, val *yaml.Node) error {
+	return y.d.SetNode(path, val)
+}
+func (y yamlFront) Delete(path []string) error { return y.d.Delete(path) }
+func (y yamlFront) Text() string               { return y.d.Text() }
+
+type tomlFront struct{ d *tomlio.Doc }
+
+func (t tomlFront) Keys() []string                 { return t.d.Keys() }
+func (t tomlFront) Node(key string) *yaml.Node     { return t.d.Node(key) }
+func (t tomlFront) Raw(key string) string          { return t.d.Raw(key) }
+func (t tomlFront) Set(path []string, v any) error { return t.d.Set(path, v) }
+func (t tomlFront) SetRaw(path []string, raw string) error {
+	return t.d.SetRaw(path, raw)
+}
+func (t tomlFront) SetNode(path []string, val *yaml.Node) error {
+	return t.d.SetNode(path, val)
+}
+func (t tomlFront) Delete(path []string) error { return t.d.Delete(path) }
+func (t tomlFront) Text() string               { return t.d.Text() }
 
 // Extra is a front matter field that is not edited through a dedicated
 // control. Raw holds the value's source text.
@@ -56,9 +118,11 @@ type Post struct {
 	Extra    []Extra
 	Warnings []Warning
 
-	pre, post string      // text before and after the front matter data
-	doc       *yamlio.Doc // nil when the file has no editable front matter
-	parsed    known       // values as read from the file
+	pre, post string // text before and after the front matter data
+	doc       fmDoc  // nil when the file has no editable front matter
+	hiddenKey string // "published" or "draft"
+	hiddenVal bool   // the file value that means the post is hidden
+	parsed    known  // values as read from the file
 	// styles remembers how the file wrote the fields it parsed, so that
 	// restoring an original value restores the original text.
 	styles parsedStyles
@@ -107,9 +171,17 @@ type parsedStyles struct {
 	tags, categories         []scalarStyle
 }
 
-// Parse splits raw file bytes into front matter and body.
+// Parse splits raw file bytes into front matter and body using the default
+// (Hexo) front matter dialect.
 func Parse(raw []byte) (*Post, error) {
-	p := &Post{}
+	return ParseWith(raw, Options{})
+}
+
+// ParseWith splits raw file bytes into front matter and body. YAML (---) and
+// TOML (+++) front matter are both supported.
+func ParseWith(raw []byte, opts Options) (*Post, error) {
+	opts = opts.normalized()
+	p := &Post{hiddenKey: opts.HiddenKey, hiddenVal: opts.HiddenValue}
 	pre, data, post, body, warn := splitFrontMatter(string(raw))
 	p.Body = body
 	if warn != nil {
@@ -125,18 +197,28 @@ func Parse(raw []byte) (*Post, error) {
 	if !endsNL {
 		data += "\n"
 	}
-	doc, err := yamlio.Load(data)
-	if err != nil {
-		return nil, fmt.Errorf("front matter: %w", err)
-	}
-	if root := doc.Node(); root == nil || root.Kind != yaml.MappingNode {
-		// Hexo treats front matter that is not a mapping as ordinary text.
-		p.Body = string(raw)
-		p.Warnings = append(p.Warnings, Warning{
-			Code:    "frontmatter.not_mapping",
-			Message: "front matter is not a key: value mapping",
-		})
-		return p, nil
+	var doc fmDoc
+	if strings.HasPrefix(pre, "+++") {
+		td, err := tomlio.Load(data)
+		if err != nil {
+			return nil, fmt.Errorf("front matter: %w", err)
+		}
+		doc = tomlFront{d: td}
+	} else {
+		yd, err := yamlio.Load(data)
+		if err != nil {
+			return nil, fmt.Errorf("front matter: %w", err)
+		}
+		if root := yd.Node(); root == nil || root.Kind != yaml.MappingNode {
+			// Hexo treats front matter that is not a mapping as ordinary text.
+			p.Body = string(raw)
+			p.Warnings = append(p.Warnings, Warning{
+				Code:    "frontmatter.not_mapping",
+				Message: "front matter is not a key: value mapping",
+			})
+			return p, nil
+		}
+		doc = yamlFront{d: yd}
 	}
 	p.pre, p.post, p.doc, p.endsNL = pre, post, doc, endsNL
 	if err := p.read(doc); err != nil {
@@ -145,7 +227,7 @@ func Parse(raw []byte) (*Post, error) {
 	return p, nil
 }
 
-func (p *Post) read(doc *yamlio.Doc) error {
+func (p *Post) read(doc fmDoc) error {
 	var styles parsedStyles
 	for _, key := range doc.Keys() {
 		n := doc.Node(key)
@@ -194,7 +276,7 @@ func (p *Post) read(doc *yamlio.Doc) error {
 			} else {
 				p.Categories, styles.categories = items, itemStyles
 			}
-		case "toc", "published":
+		case "toc":
 			if isNullNode(n) {
 				continue
 			}
@@ -203,11 +285,18 @@ func (p *Post) read(doc *yamlio.Doc) error {
 				p.keepRaw(doc, key, "is not a boolean and is kept as raw text")
 				continue
 			}
-			if key == "toc" {
-				p.TOC = &b
-			} else {
-				p.Published = &b
+			p.TOC = &b
+		case p.hiddenKey:
+			if isNullNode(n) {
+				continue
 			}
+			var b bool
+			if n.Kind != yaml.ScalarNode || n.Decode(&b) != nil {
+				p.keepRaw(doc, key, "is not a boolean and is kept as raw text")
+				continue
+			}
+			visible := b != p.hiddenVal
+			p.Published = &visible
 		default:
 			p.Extra = append(p.Extra, Extra{Key: key, Raw: doc.Raw(key)})
 			if key == "category" || key == "tag" {
@@ -230,7 +319,7 @@ func (p *Post) read(doc *yamlio.Doc) error {
 
 // keepRaw stores a known field that could not be read as its usual type in
 // Extra, so that it is written back untouched.
-func (p *Post) keepRaw(doc *yamlio.Doc, key, why string) {
+func (p *Post) keepRaw(doc fmDoc, key, why string) {
 	p.Extra = append(p.Extra, Extra{Key: key, Raw: doc.Raw(key)})
 	p.Warnings = append(p.Warnings, Warning{
 		Code:    "field.raw." + key,
@@ -251,11 +340,11 @@ func (p *Post) EnableFrontMatter() error {
 	if p.doc != nil {
 		return nil
 	}
-	doc, err := yamlio.Load("")
+	yd, err := yamlio.Load("")
 	if err != nil {
 		return err
 	}
-	p.doc, p.pre, p.post, p.endsNL = doc, "---\n", "---\n", true
+	p.doc, p.pre, p.post, p.endsNL = yamlFront{d: yd}, "---\n", "---\n", true
 	p.parsed, p.last, p.styles, p.lastExtra = known{}, known{}, parsedStyles{}, nil
 	return nil
 }
@@ -309,7 +398,7 @@ func (p *Post) apply() error {
 	if err := p.writeBool(doc, "toc", p.TOC, p.last.toc); err != nil {
 		return err
 	}
-	if err := p.writeBool(doc, "published", p.Published, p.last.published); err != nil {
+	if err := p.writeHiddenBool(doc); err != nil {
 		return err
 	}
 	if err := p.writeExtra(doc); err != nil {
@@ -324,7 +413,7 @@ func (p *Post) apply() error {
 	return nil
 }
 
-func (p *Post) writeString(doc *yamlio.Doc, key, cur, last, parsed string, st scalarStyle) error {
+func (p *Post) writeString(doc fmDoc, key, cur, last, parsed string, st scalarStyle) error {
 	if cur == last {
 		return nil
 	}
@@ -337,7 +426,7 @@ func (p *Post) writeString(doc *yamlio.Doc, key, cur, last, parsed string, st sc
 	return doc.Set([]string{key}, cur)
 }
 
-func (p *Post) writeDate(doc *yamlio.Doc) error {
+func (p *Post) writeDate(doc fmDoc) error {
 	if p.Date == p.last.date {
 		return nil
 	}
@@ -355,7 +444,7 @@ func (p *Post) writeDate(doc *yamlio.Doc) error {
 	return doc.SetNode([]string{"date"}, st.node(text))
 }
 
-func (p *Post) writeList(doc *yamlio.Doc, key string, cur, last, parsed []string, styles []scalarStyle, style yaml.Style) error {
+func (p *Post) writeList(doc fmDoc, key string, cur, last, parsed []string, styles []scalarStyle, style yaml.Style) error {
 	if slices.Equal(cur, last) {
 		return nil
 	}
@@ -375,7 +464,7 @@ func (p *Post) writeList(doc *yamlio.Doc, key string, cur, last, parsed []string
 	return doc.SetNode([]string{key}, seq)
 }
 
-func (p *Post) writeBool(doc *yamlio.Doc, key string, cur, last *bool) error {
+func (p *Post) writeBool(doc fmDoc, key string, cur, last *bool) error {
 	if equalBool(cur, last) {
 		return nil
 	}
@@ -385,7 +474,18 @@ func (p *Post) writeBool(doc *yamlio.Doc, key string, cur, last *bool) error {
 	return doc.Set([]string{key}, *cur)
 }
 
-func (p *Post) writeExtra(doc *yamlio.Doc) error {
+func (p *Post) writeHiddenBool(doc fmDoc) error {
+	if equalBool(p.Published, p.last.published) {
+		return nil
+	}
+	if p.Published == nil {
+		return deleteKey(doc, p.hiddenKey)
+	}
+	raw := *p.Published != p.hiddenVal
+	return doc.Set([]string{p.hiddenKey}, raw)
+}
+
+func (p *Post) writeExtra(doc fmDoc) error {
 	last := make(map[string]string, len(p.lastExtra))
 	for _, e := range p.lastExtra {
 		last[e.Key] = e.Raw
@@ -428,8 +528,8 @@ func (p *Post) structuredSet(key string) bool {
 		return p.Categories != nil
 	case "toc":
 		return p.TOC != nil
-	case "published":
-		return p.Published != nil
+	case "published", "draft":
+		return key == p.hiddenKey && p.Published != nil
 	}
 	return false
 }
@@ -513,7 +613,8 @@ func NormalizeDate(s string) string {
 	s = strings.TrimSpace(s)
 	layouts := []string{
 		DateLayout, "2006-01-02T15:04:05.999999999", "2006-01-02 15:04:05.999999999",
-		"2006-01-02T15:04", "2006-01-02 15:04", "2006-01-02",
+		time.RFC3339Nano, time.RFC3339, "2006-01-02T15:04Z07:00", "2006-01-02",
+		"2006-01-02T15:04", "2006-01-02 15:04",
 	}
 	for _, l := range layouts {
 		if t, err := time.Parse(l, s); err == nil {
@@ -528,7 +629,7 @@ var timestampText = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}:\d{2}
 // isTimestampText reports whether js-yaml would read text as a Date.
 func isTimestampText(s string) bool { return timestampText.MatchString(s) }
 
-func deleteKey(doc *yamlio.Doc, key string) error {
+func deleteKey(doc fmDoc, key string) error {
 	if doc.Node(key) == nil {
 		return nil
 	}
@@ -644,7 +745,7 @@ func splitWithoutOpeningFence(text string) (pre, data, post, body string, warn *
 // fenceRun returns the run of three or more identical dashes or semicolons
 // at the start of s.
 func fenceRun(s string) (string, bool) {
-	if s == "" || (s[0] != '-' && s[0] != ';') {
+	if s == "" || (s[0] != '-' && s[0] != ';' && s[0] != '+') {
 		return "", false
 	}
 	i := 1

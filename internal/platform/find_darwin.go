@@ -21,3 +21,7 @@ func nodeCandidates(home string) []string {
 }
 
 func nodeHelp() string { return " (Homebrew: brew install node)." }
+
+func commonBinDirs() []string {
+	return []string{"/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"}
+}

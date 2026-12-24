@@ -1,6 +1,6 @@
 # 引擎适配器开发指南
 
-InkDesk 的内核（文章读写、配置编辑、预览、部署）和前端只认识 `internal/engine` 里的通用模型；一个静态博客生成器的全部差异都收在 `engine.Engine` 的实现里。v1 的唯一实现是 `internal/engine/hexo`，本文说明如何新增一个（例如 Hugo 或 Jekyll）。
+InkDesk 的内核（文章读写、配置编辑、预览、部署）和前端只认识 `internal/engine` 里的通用模型；一个静态博客生成器的全部差异都收在 `engine.Engine` 的实现里。目前已内置 `internal/engine/hexo`、`hugo`、`jekyll`、`docusaurus`，本文说明接口约定以及如何新增一个。
 
 ## 1. 实现 `engine.Engine`
 
@@ -14,7 +14,7 @@ type Engine interface {
     FrontMatter() []FrontMatterField  // 已知的 Front Matter 字段（Quick 字段显示在摘要条）
     ConfigSchemas(root string) []ConfigSchema  // 可视化配置表单的字段描述
 
-    PreviewCommand(root string, port int) (runner.Cmd, error)
+    PreviewCommand(root string, port int, drafts bool) (runner.Cmd, error)
     BuildCommand(root string) (runner.Cmd, error)
     CleanCommand(root string) (runner.Cmd, error)
 
@@ -34,6 +34,8 @@ type Engine interface {
 - **Detect**：按从强到弱的特征判断，宁可少认也不要在别人的站点上误判（返回 false 由注册表试下一个）。
 - **FrontMatter**：列出编辑器有专门控件的字段（如 `title`、`date`、`tags`、`categories`、`toc`、`published`，`Quick: true` 的显示在顶部摘要条）。其余字段由 `internal/post` 原样保留在 `Extra` 里，前端「其他字段」区域按原始 YAML 编辑。
 - **ConfigSchemas**：返回 1–2 个 schema，`ID` 固定用 `"site"` 与 `"theme"`（前端按这两个 ID 找表单）。每个 `Field.Path` 是 YAML 键路径（如 `["pretty_urls", "trailing_index"]`）；`FieldType` 决定控件：`string` / `text` / `number` / `bool` / `select`（配 `Options`）/ `list`（字符串列表）/ `map`（字符串到字符串的映射）。只列出希望提供表单的常用字段，其余走「原始 YAML」编辑器。
+- **可选能力接口**：`HiddenRuleProvider`（如 Hugo/Docusaurus 用 `draft: true` 表示未发布）、`ImageLayoutProvider`（本地图片目录与 URL 前缀，如 `static/images` → `/images`）、`Cleaner`（直接删除生成目录，不需要外部命令）、`DraftPathResolver`（发布/退回草稿时改文件名，如 Jekyll 的日期前缀）。
+- **配置格式**：`ConfigSchema.File` 以 `.toml` 结尾时，服务层用 `internal/tomlio` 读取和改写 TOML（支持顶层键与一层表）；否则走 `internal/yamlio`。Front Matter 同时支持 `---` YAML 与 `+++` TOML。
 - **NewPost**：复刻生成器自己 `new` 命令的规则——文件名、slug、日期格式、按 `layout`（`post` / `draft` / `page`）选择模板并替换占位符。返回 `NewPostResult{Path, Content}`，不落盘（服务层负责备份、原子写入、查重）。
 - **PostURL**：返回站点相对 URL（以 `/` 开头、`/` 结尾），用来在重命名 / 改日期时提示「旧链接会失效」。无法计算时返回 error，前端会自动隐藏 URL 对比。
 - **Health**：返回阻止引擎工作的环境问题代码，UI 会把 `issue.<code>` 翻译成提示。约定：`node-missing`、`hexo-deps-missing`、`git-not-repo`（服务层会补上最后这个）。新增代码请同时给前端 `src/locales/{zh,en}.ts` 加 `issue.<code>` 文案。
@@ -45,12 +47,14 @@ type Engine interface {
 
 ```go
 engine.Register(&hexo.Hexo{})
-engine.Register(&hugo.Hugo{})   // 后注册的作为备选
+engine.Register(&hugo.Hugo{})       // 后注册的作为备选
+engine.Register(&jekyll.Jekyll{})
+engine.Register(&docusaurus.Docusaurus{})
 ```
 
 `service.AppService.OpenSite` 会调用 `engine.Detect`，随后所有服务都通过 `site.eng` 使用适配器。
 
-## 3. 以 Hugo 为例的清单
+## 3. 以 Hugo 为例的清单（已实现，可作为参考）
 
 1. 新建包 `internal/engine/hugo`：
    - `Detect`：存在 `hugo.toml` / `config.toml` / `config.yaml` 或 `hugo.yaml`（以及 `content/`）。
@@ -66,8 +70,8 @@ engine.Register(&hugo.Hugo{})   // 后注册的作为备选
 
 通常不需要：文章列表、写作视图、配置表单都按 `FrontMatter()` 与 `ConfigSchemas()` 的数据驱动。只有两种情况需要动前端或内核：
 
-- 配置不是 YAML（如 Hugo 的 TOML）：`internal/yamlio` 只支持 YAML 保注释编辑，需要为 TOML 增加同类实现，或在适配器层转换成 YAML 再转换回去（不推荐，无法保注释）。第一档里 Jekyll 用 YAML，可直接复用。
-- Front Matter 不是 YAML（如 Hugo 的 `+++` TOML）：`internal/post` 目前只解析 `---` 包裹的 YAML Front Matter；需要扩展 `post.Parse` / `Bytes` 或让适配器用 YAML Front Matter（Hugo 支持）。
+- 配置不是 YAML/TOML（如 Docusaurus 的 JS/TS）：目前 `ConfigSchemas` 返回空，前端显示「暂不支持」；需要为对应语言单独做保格式编辑器。
+- Front Matter 也支持 `+++` TOML（`internal/post` 会按需走 `tomlio`）；JSON (`;;;`) Front Matter 仍只给出警告。
 
 ## 5. 错误与提示
 

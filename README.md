@@ -2,9 +2,9 @@
 
 > 静心写作，从容发布。
 
-InkDesk 是一个开源的桌面应用，把 Hexo 等静态博客的**文章管理、配置编辑、本地预览与 Git 部署**收进同一张「书案」。所有文件都留在你自己的电脑上，不依赖任何在线服务。
+InkDesk 是一个开源的桌面应用，把静态博客的**文章管理、配置编辑、本地预览与 Git 部署**收进同一张「书案」，现支持 Hexo、Hugo、Jekyll 与 Docusaurus。所有文件都留在你自己的电脑上，不依赖任何在线服务。
 
-后端用 Go（[Wails v3](https://v3.wails.io/)），前端用 React + TypeScript；内核按「引擎适配器」设计，v1 支持 Hexo，后续可扩展 Hugo、Jekyll 等。
+后端用 Go（[Wails v3](https://v3.wails.io/)），前端用 React + TypeScript；内核按「引擎适配器」设计，已内置 Hexo、Hugo、Jekyll、Docusaurus 四种引擎，后续还可扩展 VitePress、Astro 等。
 
 ## 功能
 
@@ -22,12 +22,12 @@ InkDesk 是一个开源的桌面应用，把 Hexo 等静态博客的**文章管�
   - 删除：移到系统回收站（或应用备份目录），提示条上可直接「撤销」恢复到原位置。
   - 草稿：`_drafts` 中的文件可一键移动到 `_posts` 发布；已发布文章也可「退回草稿」移回 `_drafts`。
 - **配置可视化编辑**
-  - 站点 `_config.yml` 与 NexT 主题配置：按分组表单编辑常用字段；每个字段附带原始注释作为提示；改过的字段高亮并可单独还原。
-  - 表单写入走自研的保注释 YAML 读写（`internal/yamlio`）：只改目标节点，注释、顺序与其余格式逐字节保留。
-  - 「原始 YAML」编辑器作为兜底：保存前校验语法并定位错误。
+  - 站点配置（Hexo `_config.yml`、Hugo `hugo.toml/yaml`、Jekyll `_config.yml`）与 NexT 主题配置：按分组表单编辑常用字段；YAML 字段附带原始注释作为提示；改过的字段高亮并可单独还原。Hugo 的 TOML 配置同样支持表单分项改写并保留注释与其他键。
+  - 表单写入走自研的保注释读写（YAML 用 `internal/yamlio`，TOML 用 `internal/tomlio`）：只改目标节点，注释、顺序与其余格式尽量逐字节保留。文章 Front Matter 同样支持 YAML（`---`）与 Hugo 常用的 TOML（`+++`）。
+  - 「原始 YAML」编辑器作为兜底（TOML 配置则按 TOML 校验）：保存前校验语法并定位错误。Docusaurus 的 JS/TS 配置暂不支持编辑，页面会给出说明。
 - **本地预览与构建**
-  - 一键启动 `hexo server`（自动选空闲端口），在应用内窗口或系统浏览器打开；退出应用自动停止。「包含草稿」开关让预览同时渲染 `_drafts` 中的草稿（运行中切换会自动重启）。
-  - 一键 `hexo generate` / 清理并生成 / `hexo deploy`，输出日志流式显示，支持取消；失败时根据输出提示常见原因（缺依赖、端口占用、YAML 错误）。
+  - 一键启动当前引擎的本地服务器（Hexo `hexo server`、Hugo `hugo server`、Jekyll `jekyll serve`、Docusaurus `docusaurus start`，自动选空闲端口），在应用内窗口或系统浏览器打开；退出应用自动停止。「包含草稿」开关让预览同时渲染草稿（Hexo `--draft`、Hugo `--buildDrafts`、Jekyll `--drafts`；运行中切换会自动重启）。
+  - 一键构建 / 清理并构建 / 引擎自带部署命令（Hexo `hexo generate`/`hexo deploy`、Hugo `hugo`、Jekyll `jekyll build`、Docusaurus `docusaurus build`），输出日志流式显示，支持取消；失败时根据输出提示常见原因（缺依赖、端口占用、YAML 错误）。清理会直接删除各引擎的输出目录与缓存（Hugo `public/`、Jekyll `_site/` 与 `.jekyll-cache`、Docusaurus `build/` 与 `.docusaurus/`）。
 - **Git 提交与部署**
   - 显示分支、上游、领先/落后提交数；文件清单带增删行数，可展开查看完整 diff。
   - 勾选文件暂存 / 取消暂存，输入或自动生成提交信息（如「新增文章：xxx」），提交并推送；「检查远程」刷新远程状态，「拉取合并」以快进（`--ff-only`）方式同步远程新提交，远程领先时给出提示。
@@ -100,9 +100,11 @@ GOARCH=amd64 wails3 build GOOS=windows   # 产物：bin/inkdesk.exe
 
 | 引擎 | 状态 | 说明 |
 |---|---|---|
-| Hexo | v1 支持 | 站点配置表单 + NexT 主题表单（未覆盖的字段走原始 YAML）；复刻 `hexo new`、slugize、permalink 计算 |
-| Hugo / Jekyll | 规划中 | 配置为 TOML / YAML，只需实现 `engine.Engine` 接口 |
-| VitePress / Astro / VuePress | 规划中 | 配置为 JS/TS，可先只提供文章管理与 Git 部署 |
+| Hexo | 支持 | 站点配置表单 + NexT 主题表单（未覆盖的字段走原始 YAML）；复刻 `hexo new`、slugize、permalink 计算；`_posts` / `_drafts`；图片默认存 `source/images`；`hexo deploy` |
+| Hugo | 支持 | `hugo.toml/yaml` 配置表单（常用顶层字段）；YAML / TOML Front Matter 保注释编辑；`draft: true` 草稿语义；按 `archetypes` 新建；`content/posts`（或已有 `content/blog`、`content/post`）；`permalinks` / `uglyURLs` URL 计算；图片存 `static/images`；`hugo server --buildDrafts` / `hugo` |
+| Jekyll | 支持 | `_config.yml` 配置表单；YAML Front Matter；`_posts/YYYY-MM-DD-title.md` 与 `_drafts`；发布草稿自动补齐日期前缀；`permalink`（date / pretty / none / ordinal / 自定义模式）URL 计算；`bundle exec jekyll` 或 `jekyll`；图片存站点根目录 `images/`；清理 `_site` 与 `.jekyll-cache` |
+| Docusaurus | 支持 | `blog/` 文章管理、`draft: true` 草稿语义、`static/images` 图片；调用本地 `node_modules/@docusaurus/core` CLI 预览与构建；JS/TS 配置（`docusaurus.config.js/ts`）暂不支持可视化编辑；独立 Markdown 页面不支持（Docusaurus 页面是 React 组件） |
+| VitePress / Astro / VuePress | 规划中 | 需要实现 `engine.Engine` 接口（可参考 `docs/adapters.md`） |
 
 新增引擎见 [docs/adapters.md](docs/adapters.md)。
 
@@ -144,7 +146,10 @@ INKDESK_E2E_DIR=~/dev/inkdesk-e2e/verify go test ./internal/service -run TestE2E
 
 ## 已知限制
 
-- v1 只支持 Hexo；主题表单只覆盖 NexT，其余主题只能看到站点配置（主题配置表单缺失时会提示）。
+- 主题配置表单目前只覆盖 Hexo 的 NexT；Hugo / Jekyll 只提供站点配置表单，主题自身的配置走各自主题目录（或原始文件），Docusaurus 的 JS/TS 配置暂不支持编辑。
+- Hugo 的 TOML 配置表单只覆盖顶层常用字段（嵌套表与复杂结构可在原始 TOML 编辑器中修改）；Hugo 若使用 TOML 类型的 archetype 会退回内置 YAML 模板。
+- Jekyll 的草稿发布会把 `_drafts/标题.md` 改名为 `_posts/YYYY-MM-DD-标题.md`（日期取 Front Matter 中的 date，缺失时用当天）；已有站点若使用非默认 `collections` 目录或插件不在覆盖范围内。
+- Docusaurus 的草稿（`draft: true`）在开发预览中是否显示取决于 Docusaurus 自身行为；其 `blog/` 之外的文档（`docs/`）和 React 页面不在文章列表中。
 - 图片的 HTTP 请求头（可能含密钥）目前明文保存在应用设置文件（仅本机），尚未接入系统钥匙串。
 - Markdown 预览未内置 `markdown-it-attrs`、脚注等扩展插件；正文渲染以 KaTeX、代码高亮和常用语法为准。
 - 拉取合并只做快进（fast-forward）：本地有未推送提交且远程也有新提交（分叉）时不会自动合并或变基，请在终端 `git pull --rebase`（或手动合并）后再推送。

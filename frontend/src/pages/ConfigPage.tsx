@@ -383,6 +383,7 @@ function FieldRow({ field, cv, comment, base, onCommit }: FieldRowProps) {
 export default function ConfigPage({ schemaId }: { schemaId: "site" | "theme" }) {
   const { t } = useTranslation();
   const toast = useApp((s) => s.toast);
+  const engine = useApp((s) => s.site?.engine);
 
   const [files, setFiles] = useState<ConfigFile[] | null>(null);
   const [err, setErr] = useState<ErrorInfo | null>(null);
@@ -397,6 +398,7 @@ export default function ConfigPage({ schemaId }: { schemaId: "site" | "theme" })
     () => (files ? files.find((f) => f.schema.id === schemaId) ?? null : null),
     [files, schemaId]
   );
+  const isToml = !!file && file.schema.file.toLowerCase().endsWith(".toml");
 
   const load = useCallback(async () => {
     try {
@@ -489,10 +491,13 @@ export default function ConfigPage({ schemaId }: { schemaId: "site" | "theme" })
       );
     }
     if (!file) {
+      const jsConfig = engine === "docusaurus";
       return (
         <div className="mx-6 rounded-xl border border-line bg-raised px-5 py-6 text-[13px] leading-relaxed text-muted">
-          <div className="mb-1 font-medium text-ink">{t("config.missingSchemaTitle")}</div>
-          {t("config.missingSchemaBody")}
+          <div className="mb-1 font-medium text-ink">
+            {t(jsConfig ? "config.jsConfigTitle" : "config.missingSchemaTitle")}
+          </div>
+          {t(jsConfig ? "config.jsConfigBody" : "config.missingSchemaBody")}
         </div>
       );
     }
@@ -605,7 +610,7 @@ export default function ConfigPage({ schemaId }: { schemaId: "site" | "theme" })
               onClick={openRaw}
               disabled={!file}
             >
-              {t("config.tabRaw")}
+              {t(isToml ? "config.tabRawToml" : "config.tabRaw")}
             </button>
           </div>
           <button
