@@ -437,7 +437,7 @@ func TestPushAndAheadBehind(t *testing.T) {
 	if st.Ahead != 1 {
 		t.Errorf("Ahead = %d before push", st.Ahead)
 	}
-	if err := r.Push(context.Background()); err != nil {
+	if _, err := r.Push(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	st, _ = r.Status(context.Background())
@@ -456,7 +456,7 @@ func TestPushWithoutUpstreamSetsIt(t *testing.T) {
 	if _, err := r.Commit(context.Background(), "add a"); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.Push(context.Background()); err != nil {
+	if _, err := r.Push(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	st, _ := r.Status(context.Background())
@@ -484,7 +484,7 @@ func TestPushNonFastForwardIsReported(t *testing.T) {
 	if _, err := r.Commit(context.Background(), "add a"); err != nil {
 		t.Fatal(err)
 	}
-	err := r.Push(context.Background())
+	_, err := r.Push(context.Background())
 	var ge *Error
 	if !errors.As(err, &ge) || ge.Kind != KindNonFastForward {
 		t.Fatalf("err = %v, want KindNonFastForward", err)
@@ -552,7 +552,7 @@ func TestNoDestructiveOperationsExist(t *testing.T) {
 		t.Fatal(err)
 	}
 	write(t, r.Root, "a.md", "changed\n")
-	if err := r.Push(context.Background()); err != nil {
+	if _, err := r.Push(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	// The working tree change must still be there after a push.
@@ -617,7 +617,7 @@ func TestUnbornRepo(t *testing.T) {
 	if st.Unborn || !st.Clean() {
 		t.Errorf("status after first commit = %+v", st)
 	}
-	if err := r.Push(ctx); err == nil {
+	if _, err := r.Push(ctx); err == nil {
 		t.Error("pushing a repo without a remote must fail")
 	}
 }
@@ -676,7 +676,7 @@ func TestCommitWithoutIdentity(t *testing.T) {
 func TestPushToMissingRemote(t *testing.T) {
 	r := newRepo(t)
 	run(t, r.Root, "remote", "set-url", "origin", filepath.Join(t.TempDir(), "nope.git"))
-	err := r.Push(context.Background())
+	_, err := r.Push(context.Background())
 	var ge *Error
 	if !errors.As(err, &ge) || ge.Kind != KindRemote {
 		t.Fatalf("err = %v, want KindRemote", err)
@@ -686,10 +686,10 @@ func TestPushToMissingRemote(t *testing.T) {
 func TestPushUpToDate(t *testing.T) {
 	r := newRepo(t)
 	ctx := context.Background()
-	if err := r.Push(ctx); err != nil {
+	if _, err := r.Push(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.Push(ctx); err != nil {
+	if _, err := r.Push(ctx); err != nil {
 		t.Fatalf("second push: %v", err)
 	}
 }
@@ -698,7 +698,7 @@ func TestPushDetachedIsError(t *testing.T) {
 	r := newRepo(t)
 	sha := strings.TrimSpace(run(t, r.Root, "rev-parse", "HEAD"))
 	run(t, r.Root, "checkout", "--detach", sha)
-	if err := r.Push(context.Background()); err == nil {
+	if _, err := r.Push(context.Background()); err == nil {
 		t.Fatal("want error when HEAD is detached")
 	}
 }

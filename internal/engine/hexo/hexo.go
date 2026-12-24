@@ -308,6 +308,33 @@ func extOf(name string) string {
 	return ""
 }
 
+// SiteURL is the public base URL configured for the site.
+func (*Hexo) SiteURL(root string) string {
+	return strings.TrimSuffix(readSiteConfig(root).URL, "/")
+}
+
+// Health reports engine issues: Node.js or the site's Hexo installation is
+// missing.
+func (*Hexo) Health(root string) []string {
+	var issues []string
+	if _, err := findNode(); err != nil {
+		issues = append(issues, "node-missing")
+	}
+	if _, err := os.Stat(filepath.Join(root, "node_modules", "hexo", "bin", "hexo")); err != nil {
+		issues = append(issues, "hexo-deps-missing")
+	}
+	return issues
+}
+
+// DeployCommand runs `hexo deploy`, which needs a deploy plugin configured
+// in _config.yml under deploy.type.
+func (h *Hexo) DeployCommand(root string) (runner.Cmd, error) {
+	if strings.TrimSpace(readSiteConfig(root).Deploy.Type) == "" {
+		return runner.Cmd{}, errors.New("_config.yml 的 deploy.type 未配置，无法使用 hexo deploy")
+	}
+	return h.command(root, "deploy")
+}
+
 // PostURL returns the path the post is published at, relative to the site
 // root and starting with "/", e.g. "/2025/12/28/hello/".
 func (h *Hexo) PostURL(root string, relPath string, ref engine.PostRef) (string, error) {

@@ -2,43 +2,64 @@ package main
 
 import (
 	"embed"
-
 	"log"
-	"time"
+	"os"
+	"path/filepath"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
-)
 
-// Wails uses Go's `embed` package to embed the frontend files into the binary.
-// Any files in the frontend/dist folder will be embedded into the binary and
-// made available to the frontend.
-// See https://pkg.go.dev/embed for more information.
+	"github.com/alan22333/inkdesk/internal/engine"
+	"github.com/alan22333/inkdesk/internal/engine/hexo"
+	"github.com/alan22333/inkdesk/internal/service"
+	"github.com/alan22333/inkdesk/internal/settings"
+)
 
 //go:embed all:frontend/dist
 var assets embed.FS
 
 func init() {
-	// Register a custom event whose associated data type is string.
-	// This is not required, but the binding generator will pick up registered events
-	// and provide a strongly typed JS/TS API for them.
-	application.RegisterEvent[string]("time")
+	// Events are registered from init with constant arguments so the
+	// binding generator can give the frontend typed event data.
+	application.RegisterEvent[service.JobLine]("job:line")
+	application.RegisterEvent[service.JobDone]("job:done")
 }
 
-// main function serves as the application's entry point. It initializes the application, creates a window,
-// and starts a goroutine that emits a time-based event every second. It subsequently runs the application and
-// logs any error that might occur.
 func main() {
+	engine.Register(&hexo.Hexo{})
 
-	// Create a new Wails application by providing the necessary options.
-	// Variables 'Name' and 'Description' are for application metadata.
-	// 'Assets' configures the asset server with the 'FS' variable pointing to the frontend files.
-	// 'Bind' is a list of Go struct instances. The frontend has access to the methods of these instances.
-	// 'Mac' options tailor the application when running an macOS.
-	app := application.New(application.Options{
-		Name:        "inkdesk",
-		Description: "A demo of using raw HTML & CSS",
+	store, err := settings.Open("")
+	if err != nil {
+		// A corrupt settings file must not stop the app: move it aside and
+		// start with defaults.
+		log.Printf("settings: %v (resetting)", err)
+		if dir, derr := settings.DefaultDir(); derr == nil {
+			_ = os.Rename(filepath.Join(dir, "settings.json"), filepath.Join(dir, "settings.json.bak"))
+			store, err = settings.Open(dir)
+		}
+		if err != nil {
+			log.Fatalf("settings: %v", err)
+		}
+	}
+
+	core := service.NewCore(store)
+	appSvc := service.NewAppService(core)
+	postSvc := service.NewPostService(core)
+	configSvc := service.NewConfigService(core)
+	previewSvc := service.NewPreviewService(core)
+	deploySvc := service.NewDeployService(core)
+	imageSvc := service.NewImageService(core)
+
+	var app *application.App
+	app = application.New(application.Options{
+		Name:        "InkDesk",
+		Description: "静心写作，从容发布。A calm desktop studio for Hexo blogs.",
 		Services: []application.Service{
-			application.NewService(&GreetService{}),
+			application.NewService(appSvc),
+			application.NewService(postSvc),
+			application.NewService(configSvc),
+			application.NewService(previewSvc),
+			application.NewService(deploySvc),
+			application.NewService(imageSvc),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -48,40 +69,59 @@ func main() {
 		},
 	})
 
-	// Create a new window with the necessary options.
-	// 'Title' is the title of the window.
-	// 'Mac' options tailor the window when running on macOS.
-	// 'BackgroundColour' is the background colour of the window.
-	// 'URL' is the URL that will be loaded into the webview.
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title: "Window 1",
-		// Window sized to the golden ratio (1000 / 618 ≈ 1.618).
-		Width:  1000,
-		Height: 618,
-		Mac: application.MacWindow{
-			InvisibleTitleBarHeight: 50,
-			Backdrop:                application.MacBackdropTranslucent,
-			TitleBar:                application.MacTitleBarHiddenInset,
+	core.SetEmitter(func(name string, data any) {
+		app.Event.Emit(name, data)
+	})
+	core.SetDialogHooks(
+		func(title string) (string, error) {
+			dlg := app.Dialog.OpenFile().
+				CanChooseDirectories(true).
+				CanChooseFiles(false).
+				CanCreateDirectories(false).
+				SetTitle(title)
+			if w := app.Window.Current(); w != nil {
+				dlg.AttachToWindow(w)
+			}
+			return dlg.PromptForSingleSelection()
 		},
-		BackgroundColour: application.NewRGB(6, 7, 15),
-		URL:              "/",
+		func(title, url string) error {
+			if title == "" {
+				return app.Browser.OpenURL(url)
+			}
+			w := app.Window.NewWithOptions(application.WebviewWindowOptions{
+				Title:  title,
+				Width:  1280,
+				Height: 860,
+				URL:    url,
+				Mac: application.MacWindow{
+					TitleBar: application.MacTitleBarDefault,
+				},
+			})
+			w.Show()
+			return nil
+		},
+	)
+
+	app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title:     "InkDesk",
+		Width:     1280,
+		Height:    820,
+		MinWidth:  960,
+		MinHeight: 600,
+		URL:       "/",
+		Mac: application.MacWindow{
+			TitleBar:                application.MacTitleBarHiddenInset,
+			InvisibleTitleBarHeight: 40,
+			Backdrop:                application.MacBackdropNormal,
+		},
+		BackgroundColour: application.NewRGB(247, 244, 238),
 	})
 
-	// Create a goroutine that emits an event containing the current time every second.
-	// The frontend can listen to this event and update the UI accordingly.
-	go func() {
-		for {
-			now := time.Now().Format(time.RFC1123)
-			app.Event.Emit("time", now)
-			time.Sleep(time.Second)
-		}
-	}()
+	app.OnShutdown(func() {
+		_ = previewSvc.StopPreview()
+	})
 
-	// Run the application. This blocks until the application has been exited.
-	err := app.Run()
-
-	// If an error occurred while running the application, log it and exit.
-	if err != nil {
+	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}
 }

@@ -617,3 +617,66 @@ func TestCorpusPostURL(t *testing.T) {
 		t.Error("no post URL matched a built page")
 	}
 }
+
+func TestSiteURL(t *testing.T) {
+	root := newSite(t, "")
+	if got := hexoEngine.SiteURL(root); got != "https://alan-blog.netlify.app" {
+		t.Errorf("SiteURL = %q", got)
+	}
+	root2 := newSite(t, "url: https://example.com/blog/\n")
+	if got := hexoEngine.SiteURL(root2); got != "https://example.com/blog" {
+		t.Errorf("SiteURL = %q", got)
+	}
+}
+
+func TestHealth(t *testing.T) {
+	root := newSite(t, "")
+	writeFile(t, root, "node_modules/hexo/bin/hexo", "#!/usr/bin/env node\n")
+	issues := hexoEngine.Health(root)
+	if _, err := findNode(); err != nil {
+		// node is not installed on this machine: node-missing is expected.
+		found := false
+		for _, i := range issues {
+			if i == "node-missing" {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("issues = %v, want node-missing", issues)
+		}
+	} else if len(issues) != 0 {
+		t.Errorf("issues = %v, want none", issues)
+	}
+	// Without node_modules the Hexo dependency is reported missing.
+	empty := newSite(t, "")
+	issues = hexoEngine.Health(empty)
+	found := false
+	for _, i := range issues {
+		if i == "hexo-deps-missing" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("issues = %v, want hexo-deps-missing", issues)
+	}
+}
+
+func TestDeployCommand(t *testing.T) {
+	if _, err := findNode(); err != nil {
+		t.Skip("node is not installed on this machine")
+	}
+	root := newSite(t, "")
+	writeFile(t, root, "node_modules/hexo/bin/hexo", "#!/usr/bin/env node\n")
+	if _, err := hexoEngine.DeployCommand(root); err == nil {
+		t.Fatal("want error when deploy.type is empty")
+	}
+	root2 := newSite(t, "deploy:\n  type: git\n")
+	writeFile(t, root2, "node_modules/hexo/bin/hexo", "#!/usr/bin/env node\n")
+	cmd, err := hexoEngine.DeployCommand(root2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(strings.Join(cmd.Args, " "), " deploy") {
+		t.Errorf("Args = %v", cmd.Args)
+	}
+}

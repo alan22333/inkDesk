@@ -119,18 +119,18 @@ type FileStatus struct {
 
 // Patch is a unified diff.
 type Patch struct {
-	Text      string
-	Binary    bool
-	Truncated bool
+	Text      string `json:"text"`
+	Binary    bool   `json:"binary"`
+	Truncated bool   `json:"truncated"`
 }
 
 // Commit is one entry of the history.
 type Commit struct {
-	Hash    string
-	Author  string
-	Email   string
-	Date    string // RFC 3339
-	Subject string
+	Hash    string `json:"hash"`
+	Author  string `json:"author"`
+	Email   string `json:"email"`
+	Date    string `json:"date"` // RFC 3339
+	Subject string `json:"subject"`
 }
 
 // Repo is a git repository. Paths passed to its methods are relative to Root
@@ -456,41 +456,42 @@ func (r *Repo) Fetch(ctx context.Context) error {
 }
 
 // Push sends the current branch to its upstream, setting the upstream when
-// the branch has none. It never forces.
-func (r *Repo) Push(ctx context.Context) error {
+// the branch has none. It never forces. The returned text is git's report of
+// what it pushed.
+func (r *Repo) Push(ctx context.Context) (string, error) {
 	st, err := r.Status(ctx)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if st.Detached || st.Branch == "" {
-		return &Error{Kind: KindOther, Op: "push", Err: errors.New("HEAD is detached; check out a branch first")}
+		return "", &Error{Kind: KindOther, Op: "push", Err: errors.New("HEAD is detached; check out a branch first")}
 	}
 	args := []string{"push", "--porcelain"}
 	if st.Upstream == "" {
 		remote, err := r.defaultRemote(ctx)
 		if err != nil {
-			return err
+			return "", err
 		}
 		if remote == "" {
-			return &Error{Kind: KindRemote, Op: "push", Err: errors.New("no remote is configured")}
+			return "", &Error{Kind: KindRemote, Op: "push", Err: errors.New("no remote is configured")}
 		}
 		args = append(args, "--set-upstream", remote, st.Branch)
 	}
 	res, err := r.git(ctx, runner.Cmd{}, args...)
 	if err == nil {
-		return nil
+		return res.Output, nil
 	}
 	if res != nil && strings.Contains(res.Stdout, "[rejected]") {
 		// Tell "the remote has newer commits" apart from other rejections by
 		// looking at the history after a fetch.
 		if r.Fetch(ctx) == nil {
 			if after, serr := r.Status(ctx); serr == nil && after.Behind > 0 {
-				return &Error{Kind: KindNonFastForward, Op: "push", Err: errors.New("the remote has commits you do not have"), Output: res.Output}
+				return "", &Error{Kind: KindNonFastForward, Op: "push", Err: errors.New("the remote has commits you do not have"), Output: res.Output}
 			}
 		}
-		return &Error{Kind: KindRejected, Op: "push", Err: errors.New("the remote rejected the push"), Output: res.Output}
+		return "", &Error{Kind: KindRejected, Op: "push", Err: errors.New("the remote rejected the push"), Output: res.Output}
 	}
-	return wrap("push", res, err)
+	return "", wrap("push", res, err)
 }
 
 // defaultRemote returns "origin" when it exists, otherwise the first remote.

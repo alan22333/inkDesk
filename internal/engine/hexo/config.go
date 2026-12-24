@@ -23,6 +23,9 @@ type siteConfig struct {
 	DefaultCategory   string         `yaml:"default_category"`
 	FilenameCase      int            `yaml:"filename_case"`
 	Timezone          string         `yaml:"timezone"`
+	Deploy            struct {
+		Type string `yaml:"type"`
+	} `yaml:"deploy"`
 }
 
 const (

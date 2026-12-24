@@ -25,54 +25,54 @@ const (
 
 // Option is one choice of a select field.
 type Option struct {
-	Value string
-	Label string
+	Value string `json:"value"`
+	Label string `json:"label"`
 }
 
 // Field describes one editable config value.
 type Field struct {
-	Path    []string // key path in the YAML document
-	Label   string
-	Help    string
-	Type    FieldType
-	Options []Option // for TypeSelect
+	Path    []string  `json:"path"` // key path in the YAML document
+	Label   string    `json:"label"`
+	Help    string    `json:"help"`
+	Type    FieldType `json:"type"`
+	Options []Option  `json:"options,omitempty"` // for TypeSelect
 }
 
 // FieldGroup is a titled group of fields in the config form.
 type FieldGroup struct {
-	Label  string
-	Fields []Field
+	Label  string  `json:"label"`
+	Fields []Field `json:"fields"`
 }
 
 // ConfigSchema describes the editable fields of one config file.
 type ConfigSchema struct {
-	ID     string // stable identifier: "site" or "theme"
-	Label  string
-	File   string // path relative to the site root, forward slashes
-	Groups []FieldGroup
+	ID     string       `json:"id"` // stable identifier: "site" or "theme"
+	Label  string       `json:"label"`
+	File   string       `json:"file"` // path relative to the site root, forward slashes
+	Groups []FieldGroup `json:"groups"`
 }
 
 // Paths locates the important directories and files of a site. All values
 // are relative to the site root and use forward slashes; a value is empty
 // when the thing does not exist.
 type Paths struct {
-	SiteConfig  string // _config.yml
-	SourceDir   string // source
-	Posts       string // source/_posts
-	Drafts      string // source/_drafts
-	PublicDir   string // public
-	ThemeDir    string // themes/next
-	ThemeConfig string // themes/next/_config.yml
-	Scaffolds   string // scaffolds
-	Images      string // source/images, the default local image folder
+	SiteConfig  string `json:"siteConfig"`  // _config.yml
+	SourceDir   string `json:"sourceDir"`   // source
+	Posts       string `json:"posts"`       // source/_posts
+	Drafts      string `json:"drafts"`      // source/_drafts
+	PublicDir   string `json:"publicDir"`   // public
+	ThemeDir    string `json:"themeDir"`    // themes/next
+	ThemeConfig string `json:"themeConfig"` // themes/next/_config.yml
+	Scaffolds   string `json:"scaffolds"`   // scaffolds
+	Images      string `json:"images"`      // source/images, the default local image folder
 }
 
 // FrontMatterField describes a known front matter field.
 type FrontMatterField struct {
-	Key   string
-	Label string
-	Type  FieldType
-	Quick bool // shown in the summary bar
+	Key   string    `json:"key"`
+	Label string    `json:"label"`
+	Type  FieldType `json:"type"`
+	Quick bool      `json:"quick"` // shown in the summary bar
 }
 
 // NewPostRequest asks the engine to prepare a new post file.
@@ -115,6 +115,16 @@ type Engine interface {
 	// PostURL returns the site-relative URL of a published post, e.g.
 	// "/2025/12/28/hello/". It is used to warn when a rename changes a URL.
 	PostURL(root string, relPath string, ref PostRef) (string, error)
+
+	// SiteURL is the public base URL configured for the site, without a
+	// trailing slash. It may be empty.
+	SiteURL(root string) string
+	// Health returns issue codes for things that stop the engine from
+	// working, e.g. "node-missing" or "hexo-deps-missing".
+	Health(root string) []string
+	// DeployCommand runs the engine's own deploy step, when one is
+	// configured.
+	DeployCommand(root string) (runner.Cmd, error)
 }
 
 var registry []Engine

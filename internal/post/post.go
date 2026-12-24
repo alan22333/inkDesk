@@ -31,15 +31,15 @@ var isKnown = func(key string) bool { return slices.Contains(knownKeys, key) }
 // Extra is a front matter field that is not edited through a dedicated
 // control. Raw holds the value's source text.
 type Extra struct {
-	Key string
-	Raw string
+	Key string `json:"key"`
+	Raw string `json:"raw"`
 }
 
 // Warning reports something the reader should know about the file. Code is
 // stable and meant for the UI; Message is a fallback description.
 type Warning struct {
-	Code    string
-	Message string
+	Code    string `json:"code"`
+	Message string `json:"message"`
 }
 
 // Post is a Markdown post: structured known fields, other fields, and body.
