@@ -13,6 +13,7 @@
   <a href="https://react.dev"><img src="https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=161616" alt="React 18"></a>
   <a href="#跨平台"><img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="macOS, Windows, Linux"></a>
   <a href="#-支持的博客引擎"><img src="https://img.shields.io/badge/Engines-Hexo%20%C2%B7%20Hugo%20%C2%B7%20Jekyll%20%C2%B7%20Docusaurus-b4432f" alt="Hexo, Hugo, Jekyll, Docusaurus"></a>
+  <a href="https://github.com/alan22333/inkDesk/releases/latest"><img src="https://img.shields.io/badge/Release-v0.1.0-b4432f?logo=github" alt="Latest release"></a>
 </p>
 
 <p align="center">所有文件都留在你自己的电脑上，不依赖任何在线服务。</p>
@@ -40,17 +41,23 @@
 
 ## 🚀 快速开始
 
-### 直接使用打包好的应用
+### 下载安装（推荐）
 
-**macOS**：`bin/inkdesk.app`（ad-hoc 签名，首次打开需在「系统设置 → 隐私与安全性」里允许）。
+前往 **[GitHub Releases](https://github.com/alan22333/inkDesk/releases/latest)** 直接下载 `v0.1.0`：
 
-**Windows 10/11 (x64) 试用版**：`bin/inkdesk-windows-amd64.zip`（内含单文件 `inkdesk-windows-amd64.exe` 与 `README-Windows.txt`；未签名，首次运行需在 SmartScreen 里选「更多信息 → 仍要运行」；需要 WebView2 Runtime、Node.js 与 Git for Windows）。检查清单与平台差异见 [docs/platform.md](docs/platform.md)。
+| 平台 | 下载文件 | 说明 |
+|---|---|---|
+| macOS（Apple Silicon / arm64） | [`InkDesk-0.1.0-macOS-arm64.zip`](https://github.com/alan22333/inkDesk/releases/download/v0.1.0/InkDesk-0.1.0-macOS-arm64.zip) | 解压得到 `inkdesk.app`；ad-hoc 签名、未公证，首次打开需右键「打开」或在「系统设置 → 隐私与安全性」允许 |
+| Windows 10/11（x64） | [`InkDesk-0.1.0-Windows-x64.zip`](https://github.com/alan22333/inkDesk/releases/download/v0.1.0/InkDesk-0.1.0-Windows-x64.zip) | 解压得到 exe 与 `README-Windows.txt`；未签名，首次运行需在 SmartScreen 里选「更多信息 → 仍要运行」；需要 WebView2 Runtime、Node.js 与 Git for Windows |
+| 校验值 | [`SHA256SUMS.txt`](https://github.com/alan22333/inkDesk/releases/download/v0.1.0/SHA256SUMS.txt) | 压缩包 SHA-256 |
+
+> macOS 目前仅提供 arm64（Apple Silicon）构建；Intel Mac 与 Linux 可按下方「从源码构建」自行构建（Linux 需要 GTK4 + WebKitGTK 6.0）。详细平台差异见 [docs/platform.md](docs/platform.md)。
 
 也可以从终端直接打开某个博客目录：
 
 ```sh
-bin/inkdesk /path/to/your-blog
-# 或
+/Applications/inkdesk.app/Contents/MacOS/inkdesk /path/to/your-blog
+# 或（从仓库本地构建时）
 open -a bin/inkdesk.app --args /path/to/your-blog
 ```
 
@@ -219,6 +226,6 @@ inkdesk/
 
 ### English (short)
 
-**InkDesk** is an open-source desktop studio for static blogs, built with **Go + Wails v3 + React/TypeScript**. It brings post management, a focused Markdown writing view with live KaTeX/code preview, comment-preserving visual editing of site configs, one-click local preview/build, pluggable image storage (local folder or PicGo-compatible HTTP upload), and safe Git commit & push into a single app — for **Hexo, Hugo, Jekyll and Docusaurus** sites.
+**InkDesk** is an open-source desktop studio for static blogs, built with **Go + Wails v3 + React/TypeScript**. Download the latest build from [GitHub Releases](https://github.com/alan22333/inkDesk/releases/latest) (macOS arm64, Windows x64) or build from source. It brings post management, a focused Markdown writing view with live KaTeX/code preview, comment-preserving visual editing of site configs, one-click local preview/build, pluggable image storage (local folder or PicGo-compatible HTTP upload), and safe Git commit & push into a single app — for **Hexo, Hugo, Jekyll and Docusaurus** sites.
 
 Your files never leave your computer: every write is backed up and atomic, deleted posts go to the system Trash with undo, and Git commands never force-push, reset or discard work. Light / dark / system appearance, Chinese-first UI with English as a second language, runs offline. See the sections above for build steps (`wails3 build` / `wails3 package`) and engine adapter docs (`docs/adapters.md`).
