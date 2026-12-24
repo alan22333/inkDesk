@@ -61,6 +61,9 @@ type Core struct {
 	emitFn       func(name string, data any)
 	pickFolderFn func(title string) (string, error)
 	openWindowFn func(title, url string) error
+	closeReqFn   func()
+	closeFinFn   func()
+	closeAbortFn func()
 
 	preview previewState
 }
@@ -87,6 +90,33 @@ func (c *Core) SetDialogHooks(pickFolder func(title string) (string, error), ope
 	c.mu.Lock()
 	c.pickFolderFn, c.openWindowFn = pickFolder, openWindow
 	c.mu.Unlock()
+}
+
+// SetCloseHooks registers the window-close handshake from main. request asks
+// the frontend to flush pending edits; finish closes the app once it has;
+// abort cancels a close that could not be saved.
+func (c *Core) SetCloseHooks(request, finish, abort func()) {
+	c.mu.Lock()
+	c.closeReqFn, c.closeFinFn, c.closeAbortFn = request, finish, abort
+	c.mu.Unlock()
+}
+
+func (c *Core) finishClose() {
+	c.mu.Lock()
+	fn := c.closeFinFn
+	c.mu.Unlock()
+	if fn != nil {
+		fn()
+	}
+}
+
+func (c *Core) abortClose() {
+	c.mu.Lock()
+	fn := c.closeAbortFn
+	c.mu.Unlock()
+	if fn != nil {
+		fn()
+	}
 }
 
 func (c *Core) emit(name string, data any) {

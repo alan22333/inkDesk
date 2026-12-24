@@ -26,6 +26,8 @@ export interface PostFilter {
   status?: StatusFilter;
   category?: string;
   tag?: string;
+  /** Paths whose body contains every query term (from PostService.SearchBodies). */
+  bodyMatches?: ReadonlySet<string>;
 }
 
 export function filterPosts(posts: PostSummary[], f: PostFilter): PostSummary[] {
@@ -49,7 +51,8 @@ export function filterPosts(posts: PostSummary[], f: PostFilter): PostSummary[] 
       const hay = [p.title, p.excerpt, p.path, ...(p.tags ?? []), ...cats]
         .join("\n")
         .toLowerCase();
-      if (!words.every((w) => hay.includes(w))) return false;
+      const inMeta = words.every((w) => hay.includes(w));
+      if (!inMeta && !f.bodyMatches?.has(p.path)) return false;
     }
     return true;
   });

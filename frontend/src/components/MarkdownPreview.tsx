@@ -5,9 +5,11 @@ import { resolveSiteImage } from "../lib/siteImages";
 
 export function MarkdownPreview({
   source,
+  postPath,
   className,
 }: {
   source: string;
+  postPath?: string;
   className?: string;
 }) {
   const html = useMemo(() => renderMarkdown(source), [source]);
@@ -23,14 +25,14 @@ export function MarkdownPreview({
     for (const img of images) {
       const src = img.getAttribute("src") ?? "";
       img.dataset.resolved = "1";
-      void resolveSiteImage(src).then((dataUrl) => {
+      void resolveSiteImage(src, postPath).then((dataUrl) => {
         if (!cancelled && dataUrl && img.isConnected) img.src = dataUrl;
       });
     }
     return () => {
       cancelled = true;
     };
-  }, [html]);
+  }, [html, postPath]);
 
   return (
     <div

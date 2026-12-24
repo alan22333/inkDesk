@@ -9,6 +9,7 @@ import {
   ChevronUp,
   ExternalLink,
   GitBranch,
+  GitMerge,
   LoaderCircle,
   Plus,
   RefreshCw,
@@ -251,6 +252,22 @@ export default function DeployPage() {
     }
   };
 
+  const doPull = async () => {
+    if (busy) return;
+    setBusy("pull");
+    setActionErr(null);
+    setNotice(null);
+    try {
+      const out = await DeployService.Pull();
+      setNotice({ text: t("deploy.pulled"), detail: out.trim() || undefined });
+      await load();
+    } catch (e) {
+      setActionErr(errorInfo(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const renderContent = () => {
     if (err) {
       return (
@@ -325,6 +342,16 @@ export default function DeployPage() {
         {status.unborn && (
           <div className="mb-4 rounded-lg border border-warn/40 bg-warn-soft px-3 py-2 text-[12px] text-warn">
             {t("deploy.unbornNote")}
+          </div>
+        )}
+        {status.behind > 0 && status.ahead === 0 && (
+          <div className="mb-4 rounded-lg border border-warn/40 bg-warn-soft px-3 py-2 text-[12px] text-warn">
+            {t("deploy.behindNote", { n: status.behind })}
+          </div>
+        )}
+        {status.behind > 0 && status.ahead > 0 && (
+          <div className="mb-4 rounded-lg border border-warn/40 bg-warn-soft px-3 py-2 text-[12px] text-warn">
+            {t("deploy.divergedNote", { ahead: status.ahead, behind: status.behind })}
           </div>
         )}
 
@@ -568,6 +595,7 @@ export default function DeployPage() {
           <button
             type="button"
             className={btn}
+            title={t("deploy.fetchHint")}
             onClick={() => void doFetch()}
             disabled={busy !== null || !status?.isRepo}
           >
@@ -577,6 +605,20 @@ export default function DeployPage() {
               <ArrowDownToLine size={14} />
             )}
             {t("deploy.fetch")}
+          </button>
+          <button
+            type="button"
+            className={btn}
+            title={t("deploy.pullHint")}
+            onClick={() => void doPull()}
+            disabled={busy !== null || !status?.isRepo || status.detached || status.unborn}
+          >
+            {busy === "pull" ? (
+              <LoaderCircle size={14} className="animate-spin" />
+            ) : (
+              <GitMerge size={14} />
+            )}
+            {busy === "pull" ? t("deploy.pulling") : t("deploy.pull")}
           </button>
           <button
             type="button"

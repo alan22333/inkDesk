@@ -1,5 +1,8 @@
 import { useEffect } from "react";
+import { Events } from "@wailsio/runtime";
+import * as AppService from "../bindings/github.com/alan22333/inkdesk/internal/service/appservice";
 import { bootstrap } from "./actions";
+import { flushAll } from "./lib/closeGuard";
 import { Sidebar } from "./components/Sidebar";
 import { Toasts } from "./components/Toasts";
 import ConfigPage from "./pages/ConfigPage";
@@ -19,6 +22,27 @@ export default function App() {
 
   useEffect(() => {
     void bootstrap();
+  }, []);
+
+  // The backend holds window close / quit until pending edits are saved.
+  useEffect(() => {
+    let busy = false;
+    const off = Events.On("app:flush", async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const ok = await flushAll();
+        if (ok) await AppService.FinishClose();
+        else await AppService.AbortClose();
+      } catch {
+        await AppService.AbortClose().catch(() => {});
+      } finally {
+        busy = false;
+      }
+    });
+    return () => {
+      off();
+    };
   }, []);
 
   let screen;

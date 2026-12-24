@@ -10,12 +10,14 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  ArchiveRestore,
   ArrowLeft,
   Check,
   CircleArrowUp,
   Code,
   Columns2,
   Eye,
+  History,
   LoaderCircle,
   Rocket,
   TriangleAlert,
@@ -27,13 +29,16 @@ import * as PostService from "../../bindings/github.com/alan22333/inkdesk/intern
 import type {
   PostDetail,
   PostSummary,
+  SavePostRequest,
 } from "../../bindings/github.com/alan22333/inkdesk/internal/service/models";
 import { showError } from "../actions";
 import { CodeEditor } from "../components/CodeEditor";
 import { ErrorBox } from "../components/ErrorBox";
+import { HistoryDialog } from "../components/HistoryDialog";
 import { MarkdownPreview } from "../components/MarkdownPreview";
 import { SummaryBar } from "../components/SummaryBar";
 import { errorInfo, hintText, type ErrorInfo } from "../lib/errors";
+import { registerFlush } from "../lib/closeGuard";
 import { fieldsOf, isDirty, type PostFields } from "../lib/frontmatter";
 import { btn, btnGhost, iconBtn } from "../lib/ui";
 import { useApp } from "../store";
@@ -72,6 +77,8 @@ export default function EditorPage({ path }: { path: string }) {
   const [allPosts, setAllPosts] = useState<PostSummary[]>([]);
   const [rev, setRev] = useState(0);
   const [publishing, setPublishing] = useState(false);
+  const [unpublishing, setUnpublishing] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const viewRef = useRef<EditorView | null>(null);
   const draftRef = useRef<PostFields | null>(draft);
@@ -107,28 +114,42 @@ export default function EditorPage({ path }: { path: string }) {
     setSaveErr((prev) => (prev && prev.code === "post.conflict" ? prev : null));
   }, []);
 
+  const currentReq = useCallback((): SavePostRequest | null => {
+    const d = draftRef.current;
+    const det = detailRef.current;
+    if (!d || !det) return null;
+    return {
+      path: det.path,
+      contentHash: det.contentHash,
+      title: d.title,
+      description: d.description,
+      date: d.date,
+      tags: d.tags,
+      categories: d.categories,
+      toc: d.toc,
+      published: d.published,
+      extra: d.extra,
+      body: d.body,
+    };
+  }, []);
+
   const runSave = useCallback(async (): Promise<boolean> => {
     const d = draftRef.current;
     const det = detailRef.current;
     if (!d || !det) return true;
     if (!isDirty(d, det)) return true;
     setSaving(true);
+    const req = currentReq();
+    if (!req) return true;
     try {
-      const updated = await PostService.Save({
-        path: det.path,
-        contentHash: det.contentHash,
-        title: d.title,
-        description: d.description,
-        date: d.date,
-        tags: d.tags,
-        categories: d.categories,
-        toc: d.toc,
-        published: d.published,
-        extra: d.extra,
-        body: d.body,
-      });
+      const updated = await PostService.Save(req);
+      const fresh = fieldsOf(updated);
+      // Update the refs synchronously so callers that loop until clean
+      // (Back, Publish, window close) see the saved state right away.
+      detailRef.current = updated;
+      if (draftRef.current === d) draftRef.current = fresh;
       setDetail(updated);
-      setDraft((prev) => (prev === d ? fieldsOf(updated) : prev));
+      setDraft((prev) => (prev === d ? fresh : prev));
       setSavedAt(Date.now());
       setSaveErr(null);
       return true;
@@ -138,7 +159,7 @@ export default function EditorPage({ path }: { path: string }) {
     } finally {
       setSaving(false);
     }
-  }, []);
+  }, [currentReq]);
 
   // Saves are serialized: a manual Cmd+S during autosave queues behind it.
   const save = useCallback((): Promise<boolean> => {
@@ -155,7 +176,7 @@ export default function EditorPage({ path }: { path: string }) {
     if (saveErr) return;
     const timer = window.setTimeout(() => {
       void save();
-    }, 2000);
+    }, 800);
     return () => window.clearTimeout(timer);
   }, [draft, detail, dirty, saveErr, save]);
 
@@ -168,6 +189,20 @@ export default function EditorPage({ path }: { path: string }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+  }, [save]);
+
+  useEffect(() => {
+    return registerFlush(async () => {
+      while (
+        draftRef.current &&
+        detailRef.current &&
+        isDirty(draftRef.current, detailRef.current)
+      ) {
+        const ok = await save();
+        if (!ok) return false;
+      }
+      return true;
+    });
   }, [save]);
 
   const back = useCallback(async () => {
@@ -217,6 +252,67 @@ export default function EditorPage({ path }: { path: string }) {
       setPublishing(false);
     }
   }, [save, toast, t, openPost]);
+
+  const saveCopy = useCallback(async () => {
+    const req = currentReq();
+    if (!req) return;
+    try {
+      const copyPath = await PostService.SaveConflictCopy(req);
+      toast("info", t("editor.conflictCopySaved", { path: copyPath }));
+    } catch (e) {
+      showError(e);
+    }
+  }, [currentReq, toast, t]);
+
+  const unpublish = useCallback(async () => {
+    while (
+      draftRef.current &&
+      detailRef.current &&
+      isDirty(draftRef.current, detailRef.current)
+    ) {
+      const ok = await save();
+      if (!ok) return;
+    }
+    const det = detailRef.current;
+    if (!det) return;
+    setUnpublishing(true);
+    try {
+      const d = await PostService.Unpublish(det.path);
+      toast("info", t("editor.unpublished"));
+      openPost(d.path);
+    } catch (e) {
+      showError(e);
+    } finally {
+      setUnpublishing(false);
+    }
+  }, [save, toast, t, openPost]);
+
+  const restoreVersion = useCallback(
+    async (rev: string) => {
+      const det = detailRef.current;
+      if (!det) return;
+      while (
+        draftRef.current &&
+        detailRef.current &&
+        isDirty(draftRef.current, detailRef.current)
+      ) {
+        const ok = await save();
+        if (!ok) throw new Error(t("editor.saveFailed"));
+      }
+      const d = await PostService.RestoreVersion(path, rev);
+      const fresh = fieldsOf(d);
+      detailRef.current = d;
+      draftRef.current = fresh;
+      setDetail(d);
+      setDraft(fresh);
+      setSaveErr(null);
+      setSavedAt(Date.now());
+      setRev((r) => r + 1);
+      setHistoryOpen(false);
+      toast("info", t("editor.history.restored"));
+    },
+    [path, save, toast, t]
+  );
 
   const goDeploy = useCallback(async () => {
     while (
@@ -376,6 +472,15 @@ export default function EditorPage({ path }: { path: string }) {
         </div>
         <div className="ml-1 shrink-0 text-[12px]">{saveState}</div>
         <div className="ml-auto flex items-center gap-1">
+          <button
+            type="button"
+            className={`${iconBtn} mr-1`}
+            title={t("editor.history")}
+            aria-label={t("editor.history")}
+            onClick={() => setHistoryOpen(true)}
+          >
+            <History size={16} />
+          </button>
           <div className="mr-1 flex items-center gap-0.5 rounded-lg border border-line p-0.5">
             {MODES.map((m) => {
               const Icon = m.icon;
@@ -409,6 +514,21 @@ export default function EditorPage({ path }: { path: string }) {
               {t("editor.publishDraft")}
             </button>
           )}
+          {!detail.draft && !detail.page && (
+            <button
+              type="button"
+              className={btn}
+              disabled={unpublishing}
+              onClick={() => void unpublish()}
+            >
+              {unpublishing ? (
+                <LoaderCircle size={14} className="animate-spin" />
+              ) : (
+                <ArchiveRestore size={15} />
+              )}
+              {t("editor.unpublish")}
+            </button>
+          )}
           <button
             type="button"
             className={btnGhost}
@@ -433,12 +553,22 @@ export default function EditorPage({ path }: { path: string }) {
                 {hintText(saveErr.hint, t)}
               </div>
             )}
+            {saveErr.code === "post.conflict" && (
+              <div className="mt-0.5 text-[12px] text-muted">
+                {t("editor.conflictCopyHint")}
+              </div>
+            )}
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {saveErr.code === "post.conflict" ? (
-              <button type="button" className={btn} onClick={() => void reload()}>
-                {t("editor.reload")}
-              </button>
+              <>
+                <button type="button" className={btn} onClick={() => void saveCopy()}>
+                  {t("editor.conflictSaveCopy")}
+                </button>
+                <button type="button" className={btn} onClick={() => void reload()}>
+                  {t("editor.reload")}
+                </button>
+              </>
             ) : (
               <button
                 type="button"
@@ -482,10 +612,17 @@ export default function EditorPage({ path }: { path: string }) {
               mode === "split" ? "w-1/2" : "flex-1"
             }`}
           >
-            <MarkdownPreview source={deferredBody} />
+            <MarkdownPreview source={deferredBody} postPath={detail.path} />
           </div>
         )}
       </div>
+      {historyOpen && (
+        <HistoryDialog
+          path={path}
+          onClose={() => setHistoryOpen(false)}
+          onRestore={restoreVersion}
+        />
+      )}
     </div>
   );
 }

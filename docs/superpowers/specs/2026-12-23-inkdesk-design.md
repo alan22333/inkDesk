@@ -75,7 +75,7 @@ engine.Engine 接口 ── hexo（v1） / hugo（规划） / jekyll（规划）
 
 ### 6. 图片（`internal/image`）
 
-`image.Save(data, filename, Target, now)`：本地模式保存到 `<source>/<localDir>/YYYY/MM/<清洗后的文件名>`（重名加 `-1/-2`，扩展名按内容嗅探），URL 为 `/<localDir>/YYYY/MM/name`；HTTP 模式 POST multipart（字段名、额外 header 可配），从 JSON 用点路径（如 `data.url`）取 URL。设置页的 `TestUpload` 用 1×1 PNG 验证连通性。`ImageService.ReadImage` 把站内相对路径（先去 `source/` 再找 `public/`，大小上限 20MB，按内容嗅探 MIME）读成 data URL，供写作视图预览本地图片。
+`image.Save(data, filename, Target, now)`：本地模式保存到 `<source>/<localDir>/YYYY/MM/<清洗后的文件名>`（重名加 `-1/-2`，扩展名按内容嗅探），URL 为 `/<localDir>/YYYY/MM/name`；HTTP 模式 POST multipart（字段名、额外 header 可配），从 JSON 用点路径（如 `data.url`）取 URL。设置页的 `TestUpload` 用 1×1 PNG 验证连通性。`ImageService.ReadImage` 把站内绝对路径（先去 `source/` 再找 `public/`，大小上限 20MB，按内容嗅探 MIME）读成 data URL；`ReadImageFrom(postPath, src)` 处理文章内的相对引用（文章同目录、Hexo 文章同名资源目录，最后回退到 `source/`、`public/`），供写作视图预览本地图片。
 
 ### 6.5 文章、草稿与独立页面
 
@@ -86,21 +86,24 @@ engine.Engine 接口 ── hexo（v1） / hugo（规划） / jekyll（规划）
 
 - 所有路径入参 `cleanRel`：拒绝绝对路径、`..`、控制字符、盘符样式；文章只允许 `posts/` 与 `drafts/` 前缀。
 - 所有写入：备份旧文件（`<支持目录>/backups/<站点哈希>/<相对目录>/<时间戳>-<文件名>`，同目录最多 40 份）→ 写临时文件 → rename 原子替换。
-- 文章保存带 `contentHash` 乐观锁：文件被外部改动时返回 `post.conflict`，前端提示重新加载而不是静默覆盖。
-- 删除走系统回收站（macOS `~/.Trash`，`INKDESK_NO_TRASH=1` 可禁用），失败退回备份目录的 `trash/`。
+- 文章保存带 `contentHash` 乐观锁：文件被外部改动时返回 `post.conflict`，前端提示另存副本（`SaveConflictCopy` 写入备份目录 `conflicts/`）或重新加载，而不是静默覆盖。
+- 历史版本：`History` / `VersionContent` / `RestoreVersion` 基于 `git log -- <path>`、`git show <rev>:<path>`；恢复只原子写入工作区并先备份当前文件，不改写 Git 历史。
+- 正文搜索：`SearchBodies` 读正文做全词匹配（不区分大小写），与列表元数据筛选在纯函数 `filterPosts` 里取并集。
+- 关闭保护：窗口关闭走 Wails `RegisterHook(WindowClosing)` 取消关闭并触发 `app:flush` 事件；Cmd+Q 由 `application.Options.ShouldQuit` 拦截；前端 `flushAll` 保存后调用 `AppService.FinishClose`，失败则 `AbortClose`，超时（4 秒）兜底放行。
+- 删除走系统回收站（macOS `~/.Trash`，`INKDESK_NO_TRASH=1` 可禁用），失败退回备份目录的 `trash/`；`Restore(trash, rel)` 只接受这两个受信任目录里的文件，且拒绝覆盖已存在的原位置文件。
 - 重命名：`PreviewRename` 先算新旧 URL，`urlChanged` 时前端弹出警告对比；只允许同目录改文件名。
 - 配置：`SetValue` 按 schema 校验字段存在与类型并走 yamlio；`SaveRaw` 先 `yaml.Unmarshal` 验证根为映射。
-- 预览/构建：预览服务进程退出或应用退出时清理；`Build` 串行（`build.busy`）、可 `CancelBuild`；每个任务以 `job:line` 流式输出、结束时 `job:done`；失败时 `guessHint` 识别依赖缺失 / 端口占用 / YAML 错误。
+- 预览/构建：`StartPreview(port, drafts)` 通过 `PreviewCommand` 透传 `--draft`；预览服务进程退出或应用退出时清理；`Build` 串行（`build.busy`）、可 `CancelBuild`；每个任务以 `job:line` 流式输出、结束时 `job:done`；失败时 `guessHint` 识别依赖缺失 / 端口占用 / YAML 错误。
 
 ## 前端
 
 - **布局 B**：左侧 72px 窄导航（文章 / 站点配置 / 主题配置 / 预览 / 部署 / 设置 + 切换站点）；主区撑满；点文章进入全宽写作视图。macOS 顶栏用 `TitleBarHiddenInset` + 40px 不可见标题栏（原生可拖动），页面内容从 40px 以下开始。
-- **写作视图**：顶部栏（返回、标题/路径、保存状态、分栏/源码/预览切换、发布草稿、去部署）；摘要条方案 C（标题输入 + 分类/标签/日期/摘要/toc 行内控件 + 「其他字段」面板，含 `published: false` 开关与额外 YAML 字段增删改）；正文 CodeMirror 6 + 右侧 markdown-it 预览（`useDeferredValue` 防打字卡顿）；2 秒自动保存 + Cmd/Ctrl+S；保存串行化队列；冲突横幅提供「重新加载」。
+- **写作视图**：顶部栏（返回、标题/路径、保存状态、历史版本、分栏/源码/预览切换、发布草稿 / 退回草稿、去部署）；摘要条方案 C（标题输入 + 分类/标签/日期/摘要/toc 行内控件 + 「其他字段」面板，含 `published: false` 开关与额外 YAML 字段增删改）；正文 CodeMirror 6 + 右侧 markdown-it 预览（`useDeferredValue` 防打字卡顿）；约 1 秒自动保存 + Cmd/Ctrl+S；保存串行化队列；冲突横幅提供「另存为副本」「重新加载」；`HistoryDialog` 列表 + 内容预览 + 恢复。
 - **图片插入**：源码区捕获 paste/drop 中的图片 → `ImageService.SaveImage(dataURL)` → 在光标处插入 `![alt](url)`。
-- **列表页**：筛选/排序为纯函数（`src/lib/posts.ts`，有 Vitest 测试）；重命名对话框防抖调用 `PreviewRename`；删除确认；新建对话框选 layout。
+- **列表页**：筛选/排序为纯函数（`src/lib/posts.ts`，有 Vitest 测试）；正文搜索 250ms 防抖调用 `SearchBodies`；每批 50 篇渲染 + 「显示更多」；方向键 / Enter 键盘导航；重命名对话框防抖调用 `PreviewRename`；删除确认，成功 Toast 带「撤销」；新建独立页面后 Toast 带「加入导航菜单」（`ConfigService.AddMenuItem` 保注释写 `menu`）。
 - **配置页**：表单（string/text/number/bool/select/list/map 控件；字段注释优先于内置 help；对比基线高亮「已修改」并可还原；数值/空键前端校验）+ 原始 YAML CodeMirror（未保存状态、保存前校验、错误带行号）；主题无 schema 时给出说明。
 - **预览页**：两张卡片（本地预览 / 构建站点）+ 结果横幅（含 hint 翻译）+ 日志面板（`[job]` 前缀、stderr 标红、自动滚底）。
-- **部署页**：分支/上游/领先落后徽标；文件表（状态字母徽标、已暂存/部分已暂存、+/- 行数、展开 diff 按行着色）；勾选后暂存/取消暂存/全部暂存；提交信息自动建议（`suggestCommitMessage` 纯函数：新增/更新/删除文章、站点/主题配置、其他文件）；推送成功展示 git 输出与站点/Netlify 链接；错误带 hint 横幅。
+- **部署页**：分支/上游/领先落后徽标；检查远程（fetch）、拉取合并（pull --ff-only）与远程领先/分叉提示；文件表（状态字母徽标、已暂存/部分已暂存、+/- 行数、展开 diff 按行着色）；勾选后暂存/取消暂存/全部暂存；提交信息自动建议（`suggestCommitMessage` 纯函数：新增/更新/删除文章、站点/主题配置、其他文件）；推送成功展示 git 输出与站点/Netlify 链接；错误带 hint 横幅。
 - **设置页**：语言、图片方案（本地目录名 / HTTP 图床字段与请求头，测试上传前先保存）、当前站点信息、最近站点。
 - **错误呈现**：`errorInfo()` 解析 Wails 的 `cause` JSON；`Toast` 显示 `message` + `hint`；`hintText()` 把已知代码（`deps-missing` 等）翻译成提示。
 - **主题**：纸墨色板（暖白/墨色/朱砂强调），颜色全部用 `light-dark(浅, 深)` 定义，`color-scheme` 由设置里的外观（跟随系统 / 浅色 / 深色，存于 `settings.appearance`）驱动；正文 15px / 1.75 行高；系统字体栈；KaTeX CSS 本地打包。

@@ -118,6 +118,22 @@ describe("filterPosts", () => {
     expect(filterPosts(posts, { query: "不存在" })).toHaveLength(0);
   });
 
+  it("includes posts whose body matched the query", () => {
+    expect(filterPosts(posts, { query: "xylophone" })).toHaveLength(0);
+    const bodyMatches = new Set(["source/_posts/b.md"]);
+    expect(filterPosts(posts, { query: "xylophone", bodyMatches }).map((x) => x.path)).toEqual([
+      "source/_posts/b.md",
+    ]);
+    // Metadata matches still count alongside body matches.
+    expect(
+      filterPosts(posts, { query: "go", bodyMatches }).map((x) => x.path)
+    ).toEqual(["source/_posts/a.md", "source/_posts/b.md", "source/_drafts/c.md"]);
+    // Status filters still apply to body matches.
+    expect(
+      filterPosts(posts, { query: "xylophone", status: "draft", bodyMatches }).length
+    ).toBe(0);
+  });
+
   it("combines filters", () => {
     expect(filterPosts(posts, { status: "published", tag: "Go" })).toHaveLength(1);
     expect(filterPosts(posts, { category: "技术", query: "总结" })).toHaveLength(0);

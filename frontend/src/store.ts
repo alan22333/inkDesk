@@ -4,11 +4,17 @@ import type { Settings } from "../bindings/github.com/alan22333/inkdesk/internal
 
 export type View = "posts" | "siteConfig" | "themeConfig" | "preview" | "deploy" | "settings";
 
+export interface ToastAction {
+  label: string;
+  run: () => void | Promise<void>;
+}
+
 export interface Toast {
   id: number;
   kind: "info" | "error";
   text: string;
   hint?: string;
+  action?: ToastAction;
 }
 
 interface AppState {
@@ -26,7 +32,7 @@ interface AppState {
   go(view: View): void;
   openPost(path: string): void;
   closePost(): void;
-  toast(kind: Toast["kind"], text: string, hint?: string): void;
+  toast(kind: Toast["kind"], text: string, hint?: string, action?: ToastAction): void;
   dismiss(id: number): void;
 }
 
@@ -48,11 +54,12 @@ export const useApp = create<AppState>((set, get) => ({
   openPost: (path) => set({ editing: path }),
   closePost: () => set({ editing: null }),
 
-  toast: (kind, text, hint) => {
+  toast: (kind, text, hint, action) => {
     const id = nextToastId++;
-    const item: Toast = { id, kind, text, hint };
+    const item: Toast = { id, kind, text, hint, action };
     set((s) => ({ toasts: [...s.toasts.slice(-3), item] }));
-    const timer = window.setTimeout(() => get().dismiss(id), kind === "error" ? 9000 : 4000);
+    const ms = action ? 12000 : kind === "error" ? 9000 : 4000;
+    const timer = window.setTimeout(() => get().dismiss(id), ms);
     dismissTimers.set(id, timer);
   },
 

@@ -105,7 +105,8 @@ type Engine interface {
 	ConfigSchemas(root string) []ConfigSchema
 
 	// PreviewCommand serves the site locally on the loopback interface.
-	PreviewCommand(root string, port int) (runner.Cmd, error)
+	// drafts asks the engine to include _drafts posts in the served site.
+	PreviewCommand(root string, port int, drafts bool) (runner.Cmd, error)
 	// BuildCommand generates the site. CleanCommand removes generated output.
 	BuildCommand(root string) (runner.Cmd, error)
 	CleanCommand(root string) (runner.Cmd, error)

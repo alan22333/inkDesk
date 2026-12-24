@@ -10,12 +10,14 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react";
+import * as ConfigService from "../../bindings/github.com/alan22333/inkdesk/internal/service/configservice";
 import * as PostService from "../../bindings/github.com/alan22333/inkdesk/internal/service/postservice";
 import type {
   PostDetail,
   PostSummary,
   RenamePreview,
 } from "../../bindings/github.com/alan22333/inkdesk/internal/service/models";
+import { showError } from "../actions";
 import { ErrorBox } from "../components/ErrorBox";
 import { Modal } from "../components/Modal";
 import { errorInfo, translateOr, type ErrorInfo } from "../lib/errors";
@@ -34,6 +36,8 @@ import { useApp } from "../store";
 
 const GRID = "grid-cols-[minmax(0,1fr)_132px_72px_84px_68px]";
 
+const PAGE_SIZE = 50;
+
 const STATUSES: StatusFilter[] = ["all", "published", "draft", "unpublished"];
 
 const SORTS: SortKey[] = ["date_desc", "date_asc", "title", "modTime"];
@@ -48,11 +52,17 @@ function statusBadgeClass(st: ReturnType<typeof postStatus>): string {
 
 function PostRow({
   post,
+  index,
+  active,
+  bodyHit,
   onOpen,
   onRename,
   onDelete,
 }: {
   post: PostSummary;
+  index: number;
+  active: boolean;
+  bodyHit: boolean;
   onOpen: (path: string) => void;
   onRename: (post: PostSummary) => void;
   onDelete: (post: PostSummary) => void;
@@ -74,7 +84,10 @@ function PostRow({
 
   return (
     <div
-      className={`group grid ${GRID} cursor-pointer items-center gap-4 border-b border-line px-6 py-2.5 transition-colors hover:bg-hover`}
+      id={`post-row-${index}`}
+      className={`group grid ${GRID} cursor-pointer items-center gap-4 border-b border-line px-6 py-2.5 transition-colors hover:bg-hover ${
+        active ? "bg-hover" : ""
+      }`}
       onClick={open}
     >
       <div className="min-w-0">
@@ -91,6 +104,11 @@ function PostRow({
           {warnings.length > 0 && (
             <span title={warnings.map((w) => w.message).join("\n")}>
               <TriangleAlert size={13} className="shrink-0 text-warn" />
+            </span>
+          )}
+          {bodyHit && (
+            <span className={`${badge} shrink-0 bg-code text-muted`}>
+              {t("posts.bodyMatch")}
             </span>
           )}
         </div>
@@ -420,6 +438,15 @@ function DeleteDialog({
   );
 }
 
+function pageURLFromPath(p: string): string {
+  const parts = p.split("/");
+  const base = parts[parts.length - 1] ?? "";
+  if (/^index\.(md|markdown)$/i.test(base) && parts.length > 2) {
+    return `/${parts[parts.length - 2]}/`;
+  }
+  return `/${base.replace(/\.(md|markdown)$/i, "")}.html`;
+}
+
 export default function PostsPage() {
   const { t } = useTranslation();
   const site = useApp((s) => s.site);
@@ -436,6 +463,9 @@ export default function PostsPage() {
   const [creating, setCreating] = useState(false);
   const [renaming, setRenaming] = useState<PostSummary | null>(null);
   const [deleting, setDeleting] = useState<PostSummary | null>(null);
+  const [bodyMatches, setBodyMatches] = useState<Set<string>>(new Set());
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [activeIndex, setActiveIndex] = useState(-1);
 
   const reload = useCallback(async () => {
     try {
@@ -451,12 +481,79 @@ export default function PostsPage() {
     void reload();
   }, [reload]);
 
+  useEffect(() => {
+    const q = query.trim();
+    if (!q) {
+      setBodyMatches(new Set());
+      return;
+    }
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      PostService.SearchBodies(q)
+        .then((paths) => {
+          if (alive) setBodyMatches(new Set(paths ?? []));
+        })
+        .catch(() => {});
+    }, 250);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [query]);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+    setActiveIndex(-1);
+  }, [query, status, category, tag, sort]);
+
   const cats = useMemo(() => allCategories(posts ?? []), [posts]);
   const tags = useMemo(() => allTags(posts ?? []), [posts]);
   const filtered = useMemo(
-    () => sortPosts(filterPosts(posts ?? [], { query, status, category, tag }), sort),
-    [posts, query, status, category, tag, sort]
+    () =>
+      sortPosts(
+        filterPosts(posts ?? [], { query, status, category, tag, bodyMatches }),
+        sort
+      ),
+    [posts, query, status, category, tag, bodyMatches, sort]
   );
+  const visible = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
+
+  useEffect(() => {
+    if (activeIndex < 0) return;
+    document.getElementById(`post-row-${activeIndex}`)?.scrollIntoView({ block: "nearest" });
+  }, [activeIndex]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (creating || renaming || deleting) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) return;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        if (filtered.length === 0) return;
+        e.preventDefault();
+        let next: number;
+        if (e.key === "ArrowDown") {
+          next = activeIndex < 0 ? 0 : Math.min(activeIndex + 1, filtered.length - 1);
+        } else {
+          next = activeIndex < 0 ? filtered.length - 1 : Math.max(activeIndex - 1, 0);
+        }
+        if (next >= visibleCount) setVisibleCount(next + 1);
+        setActiveIndex(next);
+      } else if (e.key === "Enter" && activeIndex >= 0 && activeIndex < filtered.length) {
+        e.preventDefault();
+        const p = filtered[activeIndex];
+        if (p.broken) {
+          toast("error", t("posts.brokenTitle", { path: p.path }), p.broken);
+        } else {
+          openPost(p.path);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [creating, renaming, deleting, filtered, activeIndex, visibleCount, openPost, toast, t]);
 
   const clearFilters = () => {
     setQuery("");
@@ -612,15 +709,31 @@ export default function PostsPage() {
             )}
           </div>
         ) : (
-          filtered.map((p) => (
-            <PostRow
-              key={p.path}
-              post={p}
-              onOpen={openPost}
-              onRename={setRenaming}
-              onDelete={setDeleting}
-            />
-          ))
+          <>
+            {visible.map((p, i) => (
+              <PostRow
+                key={p.path}
+                post={p}
+                index={i}
+                active={i === activeIndex}
+                bodyHit={bodyMatches.has(p.path)}
+                onOpen={openPost}
+                onRename={setRenaming}
+                onDelete={setDeleting}
+              />
+            ))}
+            {visible.length < filtered.length && (
+              <div className="flex justify-center py-4">
+                <button
+                  type="button"
+                  className={btn}
+                  onClick={() => setVisibleCount((v) => v + PAGE_SIZE)}
+                >
+                  {t("posts.showMore", { n: filtered.length - visible.length })}
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -629,6 +742,21 @@ export default function PostsPage() {
           onClose={() => setCreating(false)}
           onCreated={(d) => {
             setCreating(false);
+            if (d.page) {
+              const url = d.url || pageURLFromPath(d.path);
+              const name = (d.title || t("posts.pageBadge")).trim();
+              toast("info", t("create.pageHint"), undefined, {
+                label: t("create.addToMenu"),
+                run: async () => {
+                  try {
+                    await ConfigService.AddMenuItem(name, `${url} || fa fa-file`);
+                    toast("info", t("create.menuAdded", { name }));
+                  } catch (e) {
+                    showError(e);
+                  }
+                },
+              });
+            }
             openPost(d.path);
           }}
         />
@@ -649,8 +777,20 @@ export default function PostsPage() {
           post={deleting}
           onClose={() => setDeleting(null)}
           onDone={(trash) => {
+            const target = deleting;
             setDeleting(null);
-            toast("info", t("delete.done"), trash);
+            toast("info", t("delete.done"), trash, {
+              label: t("common.undo"),
+              run: async () => {
+                try {
+                  await PostService.Restore(trash, target.path);
+                  toast("info", t("delete.restored"));
+                  await reload();
+                } catch (e) {
+                  showError(e);
+                }
+              },
+            });
             void reload();
           }}
         />

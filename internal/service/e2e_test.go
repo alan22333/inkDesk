@@ -187,7 +187,7 @@ func TestE2ECopy(t *testing.T) {
 	t.Logf("build ok in %d ms", res.DurationMs)
 
 	// 5. Preview server answers HTTP, then stops cleanly.
-	pv, err := preview.StartPreview(0)
+	pv, err := preview.StartPreview(0, false)
 	if err != nil {
 		t.Fatalf("start preview: %v", err)
 	}

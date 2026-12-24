@@ -78,14 +78,8 @@ func (s *ImageService) ReadImage(urlPath string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	raw := strings.TrimSpace(urlPath)
-	if i := strings.IndexAny(raw, "?#"); i >= 0 {
-		raw = raw[:i]
-	}
+	raw := decodeImageRef(urlPath)
 	raw = strings.TrimPrefix(raw, "/")
-	if unescaped, uerr := url.PathUnescape(raw); uerr == nil {
-		raw = unescaped
-	}
 	clean, err := cleanRel(raw)
 	if err != nil {
 		return "", err
@@ -98,7 +92,71 @@ func (s *ImageService) ReadImage(urlPath string) (string, error) {
 	if paths.PublicDir != "" {
 		candidates = append(candidates, path.Join(paths.PublicDir, clean))
 	}
+	return findImage(site, candidates, urlPath)
+}
+
+// ReadImageFrom resolves an image reference found in a post. Site-absolute
+// references ("/images/...") behave like ReadImage; relative ones ("pic.png",
+// "./pic.png") are looked up next to the post and in its Hexo asset folder
+// (<post>/pic.png), then fall back to site-root paths under source/ and
+// public/.
+func (s *ImageService) ReadImageFrom(postPath string, src string) (string, error) {
+	site, err := s.core.open()
+	if err != nil {
+		return "", err
+	}
+	if strings.HasPrefix(strings.TrimSpace(src), "/") {
+		return s.ReadImage(src)
+	}
+	postClean, err := cleanRel(postPath)
+	if err != nil {
+		return "", err
+	}
+	raw := decodeImageRef(src)
+	if raw == "" {
+		return "", errf("image.read", "", "找不到图片：%s", src)
+	}
+	dir := path.Dir(postClean)
+	stem := strings.TrimSuffix(postClean, path.Ext(postClean))
+	var candidates []string
+	for _, c := range []string{path.Join(dir, raw), path.Join(stem, raw)} {
+		clean, cerr := cleanRel(c)
+		if cerr != nil {
+			continue
+		}
+		candidates = append(candidates, clean)
+	}
+	// Finally let the site-absolute lookup try source/ and public/.
+	if clean, cerr := cleanRel(strings.TrimPrefix(raw, "./")); cerr == nil {
+		paths := site.paths()
+		if paths.SourceDir != "" {
+			candidates = append(candidates, path.Join(paths.SourceDir, clean))
+		}
+		if paths.PublicDir != "" {
+			candidates = append(candidates, path.Join(paths.PublicDir, clean))
+		}
+	}
+	return findImage(site, candidates, src)
+}
+
+func decodeImageRef(ref string) string {
+	raw := strings.TrimSpace(ref)
+	if i := strings.IndexAny(raw, "?#"); i >= 0 {
+		raw = raw[:i]
+	}
+	if unescaped, err := url.PathUnescape(raw); err == nil {
+		raw = unescaped
+	}
+	return raw
+}
+
+func findImage(site *openSite, candidates []string, shown string) (string, error) {
+	seen := map[string]bool{}
 	for _, rel := range candidates {
+		if seen[rel] {
+			continue
+		}
+		seen[rel] = true
 		abs := site.abs(rel)
 		fi, statErr := os.Stat(abs)
 		if statErr != nil || fi.IsDir() || fi.Size() > maxPreviewImageBytes {
@@ -110,11 +168,11 @@ func (s *ImageService) ReadImage(urlPath string) (string, error) {
 		}
 		mime := http.DetectContentType(data)
 		if !strings.HasPrefix(mime, "image/") {
-			return "", errf("image.type", "", "不是图片文件：%s", urlPath)
+			return "", errf("image.type", "", "不是图片文件：%s", shown)
 		}
 		return "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(data), nil
 	}
-	return "", errf("image.read", "", "找不到图片：%s", urlPath)
+	return "", errf("image.read", "", "找不到图片：%s", shown)
 }
 
 // TestUpload uploads a 1x1 pixel PNG to the configured HTTP endpoint to

@@ -178,5 +178,12 @@ func (s *AppService) UpdateSettings(img settings.ImageSettings, language string,
 	return nil
 }
 
+// FinishClose is called by the frontend after it has flushed pending edits.
+// It lets the pending window or application close go ahead.
+func (s *AppService) FinishClose() { s.core.finishClose() }
+
+// AbortClose cancels a pending close when the frontend could not save.
+func (s *AppService) AbortClose() { s.core.abortClose() }
+
 // ImageProviders lists the image storage options.
 func (s *AppService) ImageProviders() []string { return []string{"local", "http"} }

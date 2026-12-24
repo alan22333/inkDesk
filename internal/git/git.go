@@ -427,12 +427,21 @@ func (r *Repo) Log(ctx context.Context, limit int) ([]Commit, error) {
 	if err != nil {
 		return nil, wrap("log", res, err)
 	}
+	return parseCommits(res.Stdout)
+}
+
+// parseCommits decodes the -z --format=%H%x00%an%x00%ae%x00%aI%x00%s output
+// shared by Log and FileHistory.
+func parseCommits(stdout string) ([]Commit, error) {
 	// Stdout is rebuilt line by line and ends with a newline; the NUL that
 	// terminates the last record comes before it.
-	out := strings.TrimSuffix(res.Stdout, "\n")
+	out := strings.TrimSuffix(stdout, "\n")
 	fields := strings.Split(out, "\x00")
 	if n := len(fields); n > 0 && fields[n-1] == "" {
 		fields = fields[:n-1]
+	}
+	if len(out) == 0 {
+		return nil, nil
 	}
 	if len(fields)%5 != 0 {
 		return nil, fmt.Errorf("git log: cannot parse %d fields", len(fields))
@@ -446,6 +455,60 @@ func (r *Repo) Log(ctx context.Context, limit int) ([]Commit, error) {
 	return commits, nil
 }
 
+// FileHistory returns the commits that touched rel, newest first, at most
+// limit entries. An untracked file yields no commits rather than an error.
+func (r *Repo) FileHistory(ctx context.Context, rel string, limit int) ([]Commit, error) {
+	if limit <= 0 {
+		limit = 30
+	}
+	clean, err := r.rel(rel)
+	if err != nil {
+		return nil, err
+	}
+	born, err := r.hasHead(ctx)
+	if err != nil || !born {
+		return nil, err
+	}
+	res, err := r.git(ctx, runner.Cmd{}, "--literal-pathspecs", "log", "-z", "-n", strconv.Itoa(limit),
+		"--format=%H%x00%an%x00%ae%x00%aI%x00%s", "--", clean)
+	if err != nil {
+		return nil, wrap("log", res, err)
+	}
+	return parseCommits(res.Stdout)
+}
+
+// ShowFile returns the content of rel at a commit revision. The revision is
+// restricted to hex object names so it cannot smuggle in git options.
+func (r *Repo) ShowFile(ctx context.Context, rev, rel string) (string, error) {
+	if !validRev(rev) {
+		return "", &Error{Kind: KindPath, Op: "show", Err: fmt.Errorf("invalid revision %q", rev)}
+	}
+	clean, err := r.rel(rel)
+	if err != nil {
+		return "", err
+	}
+	res, err := r.git(ctx, runner.Cmd{}, "show", rev+":"+clean)
+	if err != nil {
+		return "", wrap("show", res, err)
+	}
+	if len(res.Stdout) > diffCap {
+		return "", &Error{Kind: KindOther, Op: "show", Err: fmt.Errorf("file at %s is larger than %d bytes", rev, diffCap)}
+	}
+	return res.Stdout, nil
+}
+
+func validRev(rev string) bool {
+	if len(rev) < 4 || len(rev) > 64 {
+		return false
+	}
+	for _, c := range rev {
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			return false
+		}
+	}
+	return true
+}
+
 // Fetch downloads the remote history without changing the working tree.
 func (r *Repo) Fetch(ctx context.Context) error {
 	res, err := r.git(ctx, runner.Cmd{}, "fetch")
@@ -453,6 +516,36 @@ func (r *Repo) Fetch(ctx context.Context) error {
 		return wrap("fetch", res, err)
 	}
 	return nil
+}
+
+// Pull integrates the upstream branch into the current one, fast-forward only.
+// It never creates a merge commit or rebases: when the local branch has its
+// own commits it fails with KindNonFastForward and leaves everything alone.
+func (r *Repo) Pull(ctx context.Context) (string, error) {
+	st, err := r.Status(ctx)
+	if err != nil {
+		return "", err
+	}
+	if st.Detached || st.Branch == "" {
+		return "", &Error{Kind: KindOther, Op: "pull", Err: errors.New("HEAD is detached; check out a branch first")}
+	}
+	if st.Unborn {
+		return "", &Error{Kind: KindOther, Op: "pull", Err: errors.New("the current branch has no commits yet")}
+	}
+	if st.Upstream == "" {
+		return "", &Error{Kind: KindOther, Op: "pull", Err: errors.New("the current branch has no upstream; push it first to set one")}
+	}
+	res, err := r.git(ctx, runner.Cmd{}, "pull", "--ff-only")
+	if err == nil {
+		return res.Output, nil
+	}
+	lower := strings.ToLower(outputOf(res))
+	if strings.Contains(lower, "not possible to fast-forward") ||
+		strings.Contains(lower, "diverging branches") ||
+		strings.Contains(lower, "have diverged") {
+		return "", &Error{Kind: KindNonFastForward, Op: "pull", Err: errors.New("the local branch and the remote have diverged"), Output: outputOf(res)}
+	}
+	return "", wrap("pull", res, err)
 }
 
 // Push sends the current branch to its upstream, setting the upstream when

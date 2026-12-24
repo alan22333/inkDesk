@@ -217,7 +217,7 @@ func (a *testApp) previewStatus() PreviewInfo { return NewPreviewService(a.core)
 
 func TestPreviewStartWithoutDepsExplainsNpmInstall(t *testing.T) {
 	a, _ := newTestApp(t)
-	_, err := NewPreviewService(a.core).StartPreview(0)
+	_, err := NewPreviewService(a.core).StartPreview(0, false)
 	if err == nil {
 		t.Fatal("want error when hexo dependencies are missing")
 	}
@@ -452,4 +452,109 @@ func TestImageReadSiteImage(t *testing.T) {
 			t.Errorf("ReadImage(%q) succeeded, want error", bad)
 		}
 	}
+}
+
+func TestAddMenuItem(t *testing.T) {
+	a, _ := newTestApp(t)
+	before, err := a.config.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var themeRaw string
+	for _, f := range before {
+		if f.Schema.ID == "theme" {
+			themeRaw = f.Raw
+		}
+	}
+	f, err := a.config.AddMenuItem("新的页面", "/新的页面/ || fa fa-file")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(f.Raw, "新的页面: /新的页面/ || fa fa-file") {
+		t.Errorf("raw after AddMenuItem:\n%s", f.Raw)
+	}
+	// Every original line survives in order; only the new pair is inserted.
+	for _, line := range strings.Split(strings.TrimRight(themeRaw, "\n"), "\n") {
+		if !strings.Contains(f.Raw, line) {
+			t.Errorf("original line lost: %q", line)
+		}
+	}
+	var menu []Pair
+	for _, v := range f.Values {
+		if strings.Join(v.Path, ".") == "menu" {
+			menu, _ = v.Value.([]Pair)
+		}
+	}
+	found := false
+	for _, p := range menu {
+		if p.Key == "新的页面" && p.Value == "/新的页面/ || fa fa-file" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("menu values = %#v", menu)
+	}
+	if _, err := a.config.AddMenuItem("新的页面", "/again/ || fa fa-file"); err == nil {
+		t.Error("duplicate menu key accepted")
+	} else if se, ok := err.(*Error); !ok || se.Code != "config.menu.exists" {
+		t.Errorf("duplicate err = %v", err)
+	}
+	if _, err := a.config.AddMenuItem("bad: name", "/x/ || fa fa-file"); err == nil {
+		t.Error("key with colon accepted")
+	}
+}
+
+func TestImageReadRelativeToPost(t *testing.T) {
+	a, root := newTestApp(t)
+	png := []byte{0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0}
+	writeBytes := func(rel string, data []byte) {
+		t.Helper()
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeBytes("source/_posts/sibling.png", png)
+	writeBytes("source/_posts/hello/asset.png", png)
+	writeBytes("source/images/root.png", png)
+	writeBytes("source/_posts/notes.txt", []byte("plain text"))
+
+	const post = "source/_posts/hello.md"
+	for _, ref := range []string{"./sibling.png", "sibling.png", "./asset.png?v=2", "images/root.png", "/images/root.png"} {
+		got, err := a.images.ReadImageFrom(post, ref)
+		if err != nil {
+			t.Errorf("ReadImageFrom(%q): %v", ref, err)
+			continue
+		}
+		if !strings.HasPrefix(got, "data:image/png;base64,") {
+			t.Errorf("ReadImageFrom(%q) = %.40q", ref, got)
+		}
+	}
+	if _, err := a.images.ReadImageFrom(post, "./notes.txt"); errCode(err) != "image.type" {
+		t.Errorf("non-image err = %v", err)
+	}
+	for _, bad := range []string{"../../../etc/passwd", "./missing.png"} {
+		if _, err := a.images.ReadImageFrom(post, bad); err == nil {
+			t.Errorf("ReadImageFrom(%q) succeeded, want error", bad)
+		}
+	}
+}
+
+func TestCloseHooks(t *testing.T) {
+	a, _ := newTestApp(t)
+	finished, aborted := 0, 0
+	requested := 0
+	a.core.SetCloseHooks(func() { requested++ }, func() { finished++ }, func() { aborted++ })
+	a.app.FinishClose()
+	a.app.AbortClose()
+	if finished != 1 || aborted != 1 || requested != 0 {
+		t.Errorf("hooks: finished=%d aborted=%d requested=%d", finished, aborted, requested)
+	}
+	// nil hooks must be harmless (tests and headless runs).
+	a.core.SetCloseHooks(nil, nil, nil)
+	a.app.FinishClose()
+	a.app.AbortClose()
 }

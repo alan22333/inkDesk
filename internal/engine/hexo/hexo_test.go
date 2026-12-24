@@ -549,7 +549,7 @@ func TestPreviewCommand(t *testing.T) {
 	}
 	root := newSite(t, "")
 	writeFile(t, root, "node_modules/hexo/bin/hexo", "#!/usr/bin/env node\n")
-	cmd, err := hexoEngine.PreviewCommand(root, 4001)
+	cmd, err := hexoEngine.PreviewCommand(root, 4001, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -566,12 +566,22 @@ func TestPreviewCommand(t *testing.T) {
 			t.Errorf("Args %q missing %q", joined, want)
 		}
 	}
+	if strings.Contains(joined, "--draft") {
+		t.Errorf("Args %q should not include drafts by default", joined)
+	}
 	if !strings.Contains(cmd.Path, "node") {
 		t.Errorf("Path = %q, want the node executable", cmd.Path)
 	}
 	envJoined := strings.Join(cmd.Env, "\n")
 	if !strings.Contains(envJoined, "PATH=") {
 		t.Errorf("Env %v does not pass PATH", cmd.Env)
+	}
+	drafts, err := hexoEngine.PreviewCommand(root, 4001, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(drafts.Args, " "); !strings.Contains(got, "--draft") {
+		t.Errorf("Args %q missing --draft", got)
 	}
 }
 

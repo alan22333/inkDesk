@@ -373,6 +373,50 @@ func (s *ConfigService) SaveRaw(schemaID string, raw string) (ConfigFile, error)
 	return s.read(site, sc), nil
 }
 
+// AddMenuItem appends one entry to the theme's `menu` mapping, keeping the
+// rest of the file (comments included) byte-for-byte. It is offered after a
+// standalone page is created so the page gets a navigation link.
+func (s *ConfigService) AddMenuItem(key string, value string) (ConfigFile, error) {
+	site, err := s.core.open()
+	if err != nil {
+		return ConfigFile{}, err
+	}
+	sc, err := s.schemaByID(site, "theme")
+	if err != nil {
+		return ConfigFile{}, errf("config.menu", "该主题没有可编辑的菜单配置", "当前站点没有主题配置方案，无法添加菜单项")
+	}
+	key, value = strings.TrimSpace(key), strings.TrimSpace(value)
+	if key == "" || value == "" {
+		return ConfigFile{}, errf("config.menu", "", "菜单名称和链接不能为空")
+	}
+	if strings.ContainsAny(key, "\r\n:#") || strings.ContainsAny(value, "\r\n") {
+		return ConfigFile{}, errf("config.menu", "菜单名称不能包含冒号或 #", "菜单项不合法：%q", key)
+	}
+	cf := s.read(site, sc)
+	if cf.Error != "" {
+		return ConfigFile{}, errf("config.parse", "修正原始 YAML 中的语法错误后再添加菜单项", "主题配置当前无法解析：%s", cf.Error)
+	}
+	doc, err := yamlio.Load(cf.Raw)
+	if err != nil {
+		return ConfigFile{}, errf("config.parse", "", "主题配置当前无法解析：%v", err)
+	}
+	menu := doc.Node("menu")
+	if menu == nil || menu.Kind != yaml.MappingNode {
+		return ConfigFile{}, errf("config.menu", "在主题配置的原始 YAML 中添加 menu 映射", "主题配置里没有 menu 映射，无法自动添加菜单项")
+	}
+	if doc.Node("menu", key) != nil {
+		return ConfigFile{}, errf("config.menu.exists", "在主题配置的「菜单项」里修改已有的这一项", "菜单项「%s」已存在", key)
+	}
+	node := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: value}
+	if err := doc.SetNode([]string{"menu", key}, node); err != nil {
+		return ConfigFile{}, errf("config.set", "", "添加菜单项失败：%v", err)
+	}
+	if err := s.writeConfig(site, sc.File, cf.Exists, doc.Text(), cf.Raw); err != nil {
+		return ConfigFile{}, err
+	}
+	return s.read(site, sc), nil
+}
+
 func (s *ConfigService) writeConfig(site *openSite, rel string, existed bool, text, old string) error {
 	if existed && text == old {
 		return nil

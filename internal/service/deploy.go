@@ -179,6 +179,20 @@ func (s *DeployService) Push() (string, error) {
 	return out, nil
 }
 
+// Pull integrates the upstream branch, fast-forward only, and returns git's
+// output. Diverged branches fail without touching the working tree.
+func (s *DeployService) Pull() (string, error) {
+	r, err := s.repo()
+	if err != nil {
+		return "", err
+	}
+	out, err := r.Pull(context.Background())
+	if err != nil {
+		return "", wrap(err)
+	}
+	return out, nil
+}
+
 // Fetch refreshes the remote-tracking branches.
 func (s *DeployService) Fetch() error {
 	r, err := s.repo()

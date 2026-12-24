@@ -31,6 +31,19 @@ export function Toasts() {
                 {hintText(tm.hint, t)}
               </div>
             )}
+            {tm.action && (
+              <button
+                type="button"
+                className="mt-2 rounded-md border border-accent/30 px-2 py-0.5 text-[12px] font-medium text-accent transition-colors hover:bg-accent-soft"
+                onClick={() => {
+                  const action = tm.action;
+                  dismiss(tm.id);
+                  if (action) void action.run();
+                }}
+              >
+                {tm.action.label}
+              </button>
+            )}
           </div>
           <button
             type="button"

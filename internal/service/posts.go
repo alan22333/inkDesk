@@ -1,6 +1,9 @@
 package service
 
 import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io/fs"
 	"os"
@@ -11,6 +14,7 @@ import (
 	"unicode"
 
 	"github.com/alan22333/inkdesk/internal/engine"
+	"github.com/alan22333/inkdesk/internal/git"
 	"github.com/alan22333/inkdesk/internal/post"
 )
 
@@ -331,29 +335,12 @@ func isDirPage(rel string) bool {
 	return base == "index.md" || base == "index.markdown"
 }
 
-// Save writes the editor state back to disk. Only fields whose values differ
-// from the file are rewritten; everything else stays byte-for-byte.
-func (s *PostService) Save(req SavePostRequest) (PostDetail, error) {
-	site, err := s.core.open()
-	if err != nil {
-		return PostDetail{}, err
-	}
-	rel, kind, err := s.checkPostPath(site, req.Path)
-	if err != nil {
-		return PostDetail{}, err
-	}
-	abs := site.abs(rel)
-	raw, err := os.ReadFile(abs)
-	if err != nil {
-		return PostDetail{}, errf("post.read", "", "无法读取文章：%v", err)
-	}
-	if req.ContentHash != "" && sha256hex(raw) != req.ContentHash {
-		return PostDetail{}, errf("post.conflict", "文件在磁盘上已被其他程序修改。重新加载后会看到最新内容。",
-			"这篇文章在打开后被外部修改了")
-	}
+// applySaveRequest parses raw and overlays the editor state on it. It does
+// not touch the disk; Save and SaveConflictCopy share it.
+func applySaveRequest(raw []byte, req SavePostRequest) ([]byte, error) {
 	p, err := post.Parse(raw)
 	if err != nil {
-		return PostDetail{}, errf("post.parse", "请检查 Front Matter 的 YAML 语法", "这篇文章的 Front Matter 无法解析：%v", err)
+		return nil, errf("post.parse", "请检查 Front Matter 的 YAML 语法", "这篇文章的 Front Matter 无法解析：%v", err)
 	}
 
 	p.Title = req.Title
@@ -377,7 +364,7 @@ func (s *PostService) Save(req SavePostRequest) (PostDetail, error) {
 			continue
 		}
 		if err := p.SetExtra(e.Key, e.Raw); err != nil {
-			return PostDetail{}, errf("post.extra", "检查「"+e.Key+"」的 YAML 写法", "字段 %s 的值不是合法的 YAML：%v", e.Key, err)
+			return nil, errf("post.extra", "检查「"+e.Key+"」的 YAML 写法", "字段 %s 的值不是合法的 YAML：%v", e.Key, err)
 		}
 	}
 	for _, key := range p.ExtraKeys() {
@@ -394,7 +381,34 @@ func (s *PostService) Save(req SavePostRequest) (PostDetail, error) {
 		}
 	}
 	if err != nil {
-		return PostDetail{}, errf("post.save", "", "无法生成文章内容：%v", err)
+		return nil, errf("post.save", "", "无法生成文章内容：%v", err)
+	}
+	return out, nil
+}
+
+// Save writes the editor state back to disk. Only fields whose values differ
+// from the file are rewritten; everything else stays byte-for-byte.
+func (s *PostService) Save(req SavePostRequest) (PostDetail, error) {
+	site, err := s.core.open()
+	if err != nil {
+		return PostDetail{}, err
+	}
+	rel, kind, err := s.checkPostPath(site, req.Path)
+	if err != nil {
+		return PostDetail{}, err
+	}
+	abs := site.abs(rel)
+	raw, err := os.ReadFile(abs)
+	if err != nil {
+		return PostDetail{}, errf("post.read", "", "无法读取文章：%v", err)
+	}
+	if req.ContentHash != "" && sha256hex(raw) != req.ContentHash {
+		return PostDetail{}, errf("post.conflict", "文件在磁盘上已被其他程序修改。重新加载后会看到最新内容。",
+			"这篇文章在打开后被外部修改了")
+	}
+	out, err := applySaveRequest(raw, req)
+	if err != nil {
+		return PostDetail{}, err
 	}
 	if string(out) != string(raw) {
 		if err := s.core.backup(site, rel, raw); err != nil {
@@ -405,6 +419,39 @@ func (s *PostService) Save(req SavePostRequest) (PostDetail, error) {
 		}
 	}
 	return s.detailFrom(site, rel, kind, out)
+}
+
+// SaveConflictCopy writes the editor's version of a conflicted post to the
+// app's backups folder instead of over the file that changed on disk. The
+// returned path tells the user where their copy went.
+func (s *PostService) SaveConflictCopy(req SavePostRequest) (string, error) {
+	site, err := s.core.open()
+	if err != nil {
+		return "", err
+	}
+	rel, _, err := s.checkPostPath(site, req.Path)
+	if err != nil {
+		return "", err
+	}
+	raw, err := os.ReadFile(site.abs(rel))
+	if err != nil {
+		return "", errf("post.read", "", "无法读取文章：%v", err)
+	}
+	out, err := applySaveRequest(raw, req)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256([]byte(site.root))
+	dir := filepath.Join(s.core.st.BackupDir(), hex.EncodeToString(sum[:4]), "conflicts")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", errf("post.backup", "", "无法创建备份目录：%v", err)
+	}
+	name := time.Now().Format("20060102-150405.000") + "-" + strings.ReplaceAll(rel, "/", "-")
+	target := filepath.Join(dir, name)
+	if err := os.WriteFile(target, out, 0o644); err != nil {
+		return "", errf("post.backup", "", "保存副本失败：%v", err)
+	}
+	return target, nil
 }
 
 // Create makes a new post file from the engine's scaffold.
@@ -607,4 +654,228 @@ func (s *PostService) Publish(rel string) (PostDetail, error) {
 		return PostDetail{}, err
 	}
 	return s.detailFrom(site, newRel, kindPost, raw)
+}
+
+// Unpublish moves a published post from _posts into _drafts. It is the
+// reverse of Publish and keeps the file content unchanged.
+func (s *PostService) Unpublish(rel string) (PostDetail, error) {
+	site, err := s.core.open()
+	if err != nil {
+		return PostDetail{}, err
+	}
+	clean, kind, err := s.checkPostPath(site, rel)
+	if err != nil {
+		return PostDetail{}, err
+	}
+	if kind != kindPost {
+		return PostDetail{}, errf("post.unpublish", "", "只有 _posts 中的文章可以退回草稿")
+	}
+	paths := site.paths()
+	if paths.Drafts == "" {
+		return PostDetail{}, errf("post.unpublish", "", "站点没有草稿目录")
+	}
+	newRel := path.Join(paths.Drafts, strings.TrimPrefix(clean, paths.Posts+"/"))
+	if _, err := os.Stat(site.abs(newRel)); err == nil {
+		return PostDetail{}, errf("post.exists", "先处理 _drafts 中的同名文件", "文件已存在：%s", newRel)
+	}
+	if err := os.MkdirAll(filepath.Dir(site.abs(newRel)), 0o755); err != nil {
+		return PostDetail{}, err
+	}
+	if err := os.Rename(site.abs(clean), site.abs(newRel)); err != nil {
+		return PostDetail{}, errf("post.unpublish", "", "移动文章失败：%v", err)
+	}
+	raw, err := os.ReadFile(site.abs(newRel))
+	if err != nil {
+		return PostDetail{}, err
+	}
+	return s.detailFrom(site, newRel, kindDraft, raw)
+}
+
+// restoreAllowed reports whether trash sits in one of the places InkDesk
+// moves deleted posts to, so Restore cannot be pointed at arbitrary files.
+func (s *PostService) restoreAllowed(site *openSite, trash string) bool {
+	trash = filepath.Clean(trash)
+	if trash == "" || strings.ContainsRune(trash, 0) {
+		return false
+	}
+	if dir := userTrashDir(); dir != "" && filepath.Dir(trash) == filepath.Clean(dir) {
+		return true
+	}
+	sum := sha256.Sum256([]byte(site.root))
+	dir := filepath.Join(s.core.st.BackupDir(), hex.EncodeToString(sum[:4]), "trash")
+	return filepath.Dir(trash) == filepath.Clean(dir)
+}
+
+// Restore moves a post back from the trash to its original path. It is the
+// undo for Delete and refuses to overwrite a file that now exists there.
+func (s *PostService) Restore(trash string, rel string) (PostDetail, error) {
+	site, err := s.core.open()
+	if err != nil {
+		return PostDetail{}, err
+	}
+	clean, kind, err := s.checkPostPath(site, rel)
+	if err != nil {
+		return PostDetail{}, err
+	}
+	if !s.restoreAllowed(site, trash) {
+		return PostDetail{}, errf("post.restore", "", "无法撤销：回收站位置不被信任：%s", trash)
+	}
+	fi, err := os.Stat(trash)
+	if err != nil || fi.IsDir() {
+		return PostDetail{}, errf("post.restore", "文件可能已被清理或移走；可从系统回收站手动找回", "找不到回收站中的文件：%s", trash)
+	}
+	abs := site.abs(clean)
+	if _, err := os.Stat(abs); err == nil {
+		return PostDetail{}, errf("post.exists", "重命名或删除原位置的文件后再试", "原位置已经有同名文件：%s", clean)
+	}
+	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
+		return PostDetail{}, errf("post.restore", "", "无法恢复文章：%v", err)
+	}
+	if err := os.Rename(trash, abs); err != nil {
+		// Different volume: copy the bytes back and then drop the trashed copy.
+		data, rerr := os.ReadFile(trash)
+		if rerr != nil {
+			return PostDetail{}, errf("post.restore", "", "无法读取回收站中的文件：%v", rerr)
+		}
+		if werr := writeFileAtomic(abs, data, 0o644); werr != nil {
+			return PostDetail{}, errf("post.restore", "", "无法写回文章：%v", werr)
+		}
+		_ = os.Remove(trash)
+	}
+	raw, err := os.ReadFile(abs)
+	if err != nil {
+		return PostDetail{}, errf("post.read", "", "无法读取恢复后的文章：%v", err)
+	}
+	return s.detailFrom(site, clean, kind, raw)
+}
+
+// SearchBodies returns the posts whose body contains every whitespace-
+// separated term in query (case-insensitive). The post list filter only
+// looks at metadata, so the UI asks for this separately.
+func (s *PostService) SearchBodies(query string) ([]string, error) {
+	site, err := s.core.open()
+	if err != nil {
+		return nil, err
+	}
+	terms := strings.Fields(strings.ToLower(strings.TrimSpace(query)))
+	out := []string{}
+	if len(terms) == 0 {
+		return out, nil
+	}
+	list, err := s.List()
+	if err != nil {
+		return nil, err
+	}
+	for _, sum := range list {
+		if sum.Broken != "" {
+			continue
+		}
+		raw, err := os.ReadFile(site.abs(sum.Path))
+		if err != nil {
+			continue
+		}
+		p, err := post.Parse(raw)
+		if err != nil {
+			continue
+		}
+		body := strings.ToLower(p.Body)
+		match := true
+		for _, term := range terms {
+			if !strings.Contains(body, term) {
+				match = false
+				break
+			}
+		}
+		if match {
+			out = append(out, sum.Path)
+		}
+	}
+	return out, nil
+}
+
+func (s *PostService) historyRepo(site *openSite) (*git.Repo, error) {
+	r, err := git.Open(site.root)
+	if err != nil {
+		return nil, wrap(err)
+	}
+	return r, nil
+}
+
+// History lists the commits that changed one post, newest first. Untracked
+// files simply have no history.
+func (s *PostService) History(rel string) ([]git.Commit, error) {
+	site, err := s.core.open()
+	if err != nil {
+		return nil, err
+	}
+	clean, _, err := s.checkPostPath(site, rel)
+	if err != nil {
+		return nil, err
+	}
+	r, err := s.historyRepo(site)
+	if err != nil {
+		return nil, err
+	}
+	commits, err := r.FileHistory(context.Background(), clean, 30)
+	if err != nil {
+		return nil, wrap(err)
+	}
+	if commits == nil {
+		commits = []git.Commit{}
+	}
+	return commits, nil
+}
+
+func (s *PostService) versionContent(site *openSite, clean, rev string) (string, error) {
+	r, err := s.historyRepo(site)
+	if err != nil {
+		return "", err
+	}
+	content, err := r.ShowFile(context.Background(), rev, clean)
+	if err != nil {
+		return "", wrap(err)
+	}
+	return content, nil
+}
+
+// VersionContent returns the post's text at one commit, for previewing.
+func (s *PostService) VersionContent(rel string, rev string) (string, error) {
+	site, err := s.core.open()
+	if err != nil {
+		return "", err
+	}
+	clean, _, err := s.checkPostPath(site, rel)
+	if err != nil {
+		return "", err
+	}
+	return s.versionContent(site, clean, rev)
+}
+
+// RestoreVersion writes the post's content from a commit back to the working
+// tree. It backs up the current file first and never rewrites git history.
+func (s *PostService) RestoreVersion(rel string, rev string) (PostDetail, error) {
+	site, err := s.core.open()
+	if err != nil {
+		return PostDetail{}, err
+	}
+	clean, kind, err := s.checkPostPath(site, rel)
+	if err != nil {
+		return PostDetail{}, err
+	}
+	content, err := s.versionContent(site, clean, rev)
+	if err != nil {
+		return PostDetail{}, err
+	}
+	abs := site.abs(clean)
+	if old, rerr := os.ReadFile(abs); rerr == nil {
+		if err := s.core.backup(site, clean, old); err != nil {
+			return PostDetail{}, errf("post.backup", "", "备份当前版本失败，未恢复：%v", err)
+		}
+	} else if !os.IsNotExist(rerr) {
+		return PostDetail{}, errf("post.read", "", "无法读取当前版本：%v", rerr)
+	}
+	if err := writeFileAtomic(abs, []byte(content), 0o644); err != nil {
+		return PostDetail{}, errf("post.write", "", "写入文章失败：%v", err)
+	}
+	return s.detailFrom(site, clean, kind, []byte(content))
 }

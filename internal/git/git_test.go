@@ -757,3 +757,116 @@ func TestLogLimitAndOrder(t *testing.T) {
 		t.Errorf("Date = %q: %v", log[0].Date, err)
 	}
 }
+
+func TestPullFastForwards(t *testing.T) {
+	r := newRepo(t)
+	base := filepath.Dir(r.Root)
+	other := filepath.Join(base, "other")
+	run(t, base, "clone", filepath.Join(base, "remote.git"), other)
+	run(t, other, "config", "user.name", "Other")
+	run(t, other, "config", "user.email", "other@example.com")
+	write(t, other, "other.md", "other\n")
+	run(t, other, "add", "other.md")
+	run(t, other, "commit", "-m", "other")
+	run(t, other, "push", "origin", "main")
+
+	out, err := r.Pull(context.Background())
+	if err != nil {
+		t.Fatalf("Pull: %v", err)
+	}
+	if !strings.Contains(out, "other.md") && !strings.Contains(out, "Fast-forward") {
+		t.Errorf("Pull output = %q", out)
+	}
+	if _, err := os.Stat(filepath.Join(r.Root, "other.md")); err != nil {
+		t.Errorf("pulled file missing: %v", err)
+	}
+	st, _ := r.Status(context.Background())
+	if st.Behind != 0 || st.Ahead != 0 {
+		t.Errorf("status = %+v", st)
+	}
+}
+
+func TestPullDivergedIsReported(t *testing.T) {
+	r := newRepo(t)
+	base := filepath.Dir(r.Root)
+	other := filepath.Join(base, "other")
+	run(t, base, "clone", filepath.Join(base, "remote.git"), other)
+	run(t, other, "config", "user.name", "Other")
+	run(t, other, "config", "user.email", "other@example.com")
+	write(t, other, "other.md", "other\n")
+	run(t, other, "add", "other.md")
+	run(t, other, "commit", "-m", "other")
+	run(t, other, "push", "origin", "main")
+
+	write(t, r.Root, "local.md", "local\n")
+	run(t, r.Root, "add", "local.md")
+	run(t, r.Root, "commit", "-m", "local")
+
+	_, err := r.Pull(context.Background())
+	var ge *Error
+	if !errors.As(err, &ge) || ge.Kind != KindNonFastForward {
+		t.Fatalf("err = %v, want KindNonFastForward", err)
+	}
+	// Nothing may have been changed by the aborted pull.
+	if _, err := os.Stat(filepath.Join(r.Root, "local.md")); err != nil {
+		t.Errorf("local commit lost: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(r.Root, "other.md")); err == nil {
+		t.Error("diverged pull should not have merged the remote file")
+	}
+}
+
+func TestPullWithoutUpstream(t *testing.T) {
+	r := newRepo(t)
+	run(t, r.Root, "checkout", "-b", "local-only")
+	_, err := r.Pull(context.Background())
+	var ge *Error
+	if !errors.As(err, &ge) || ge.Kind != KindOther {
+		t.Fatalf("err = %v, want KindOther", err)
+	}
+	if !strings.Contains(ge.Error(), "upstream") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestFileHistoryAndShowFile(t *testing.T) {
+	r := newRepo(t)
+	write(t, r.Root, "README.md", "hello again\n")
+	run(t, r.Root, "add", "README.md")
+	run(t, r.Root, "commit", "-m", "update readme")
+	write(t, r.Root, "README.md", "third\n")
+	run(t, r.Root, "add", "README.md")
+	run(t, r.Root, "commit", "-m", "third readme")
+
+	hist, err := r.FileHistory(context.Background(), "README.md", 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hist) != 3 {
+		t.Fatalf("history entries = %d, want 3: %+v", len(hist), hist)
+	}
+	if hist[0].Subject != "third readme" || hist[2].Subject != "init" {
+		t.Errorf("history order/subjects = %+v", hist)
+	}
+	content, err := r.ShowFile(context.Background(), hist[2].Hash, "README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if content != "hello\n" {
+		t.Errorf("ShowFile = %q, want the original content", content)
+	}
+	if _, err := r.ShowFile(context.Background(), "--help", "README.md"); err == nil {
+		t.Error("ShowFile accepted a non-hex revision")
+	}
+	if _, err := r.ShowFile(context.Background(), hist[0].Hash, "../outside.md"); err == nil {
+		t.Error("ShowFile accepted a path outside the repo")
+	}
+	write(t, r.Root, "untracked.md", "nope\n")
+	if h, err := r.FileHistory(context.Background(), "untracked.md", 30); err != nil || len(h) != 0 {
+		t.Errorf("untracked history = %v, %v", h, err)
+	}
+	limited, err := r.FileHistory(context.Background(), "README.md", 2)
+	if err != nil || len(limited) != 2 {
+		t.Errorf("limited history = %d, %v", len(limited), err)
+	}
+}

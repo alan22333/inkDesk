@@ -106,9 +106,15 @@ func (h *Hexo) ConfigSchemas(root string) []engine.ConfigSchema {
 	return out
 }
 
-// PreviewCommand serves the site on the loopback interface.
-func (h *Hexo) PreviewCommand(root string, port int) (runner.Cmd, error) {
-	return h.command(root, "server", "-p", strconv.Itoa(port), "-i", "127.0.0.1")
+// PreviewCommand serves the site on the loopback interface. Hexo's server
+// renders _drafts only when invoked with --draft (or render_drafts: true in
+// _config.yml); the flag is undocumented but read from the CLI args.
+func (h *Hexo) PreviewCommand(root string, port int, drafts bool) (runner.Cmd, error) {
+	args := []string{"server", "-p", strconv.Itoa(port), "-i", "127.0.0.1"}
+	if drafts {
+		args = append(args, "--draft")
+	}
+	return h.command(root, args...)
 }
 
 // BuildCommand generates the static site into public_dir.

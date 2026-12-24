@@ -5,8 +5,12 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/alan22333/inkdesk/internal/engine"
 	"github.com/alan22333/inkdesk/internal/engine/hexo"
@@ -22,6 +26,7 @@ func init() {
 	// binding generator can give the frontend typed event data.
 	application.RegisterEvent[service.JobLine]("job:line")
 	application.RegisterEvent[service.JobDone]("job:done")
+	application.RegisterEvent[bool]("app:flush")
 }
 
 func main() {
@@ -50,6 +55,17 @@ func main() {
 	imageSvc := service.NewImageService(core)
 
 	var app *application.App
+	// The window-close and Cmd+Q paths are held back until the frontend has
+	// flushed pending edits (the editor autosaves on a short debounce). The
+	// frontend answers the "app:flush" event with FinishClose or AbortClose;
+	// the timer keeps a dead webview from blocking the quit forever.
+	var (
+		closeAllowed atomic.Bool
+		closeMu      sync.Mutex
+		closeTimer   *time.Timer
+		closePending bool
+		requestClose func()
+	)
 	app = application.New(application.Options{
 		Name:        "InkDesk",
 		Description: "静心写作，从容发布。A calm desktop studio for Hexo blogs.",
@@ -66,6 +82,15 @@ func main() {
 		},
 		Mac: application.MacOptions{
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
+		},
+		ShouldQuit: func() bool {
+			if closeAllowed.Load() {
+				return true
+			}
+			if requestClose != nil {
+				requestClose()
+			}
+			return false
 		},
 	})
 
@@ -102,7 +127,46 @@ func main() {
 		},
 	)
 
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
+	requestClose = func() {
+		closeMu.Lock()
+		if closePending || closeAllowed.Load() {
+			closeMu.Unlock()
+			return
+		}
+		closePending = true
+		closeTimer = time.AfterFunc(4*time.Second, func() {
+			closeMu.Lock()
+			if !closePending {
+				closeMu.Unlock()
+				return
+			}
+			closePending = false
+			closeAllowed.Store(true)
+			closeMu.Unlock()
+			app.Quit()
+		})
+		closeMu.Unlock()
+		app.Event.Emit("app:flush", true)
+	}
+	core.SetCloseHooks(requestClose, func() {
+		closeMu.Lock()
+		if closeTimer != nil {
+			closeTimer.Stop()
+		}
+		closePending = false
+		closeAllowed.Store(true)
+		closeMu.Unlock()
+		app.Quit()
+	}, func() {
+		closeMu.Lock()
+		if closeTimer != nil {
+			closeTimer.Stop()
+		}
+		closePending = false
+		closeMu.Unlock()
+	})
+
+	mainWindow := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:     "InkDesk",
 		Width:     1280,
 		Height:    820,
@@ -115,6 +179,15 @@ func main() {
 			Backdrop:                application.MacBackdropNormal,
 		},
 		BackgroundColour: application.NewRGB(247, 244, 238),
+	})
+	// RegisterHook runs synchronously before Wails' own closing listener, so
+	// Cancel() actually keeps the window alive until the flush finishes.
+	mainWindow.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		if closeAllowed.Load() {
+			return
+		}
+		e.Cancel()
+		requestClose()
 	})
 
 	app.OnShutdown(func() {

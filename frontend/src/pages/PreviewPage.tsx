@@ -38,6 +38,7 @@ export default function PreviewPage() {
   const [info, setInfo] = useState<PreviewInfo | null>(null);
   const [logs, setLogs] = useState<LogLine[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState(false);
   const [err, setErr] = useState<ErrorInfo | null>(null);
   const [result, setResult] = useState<{ kind: JobKind; res: JobResult } | null>(null);
   const logRef = useRef<HTMLDivElement | null>(null);
@@ -77,14 +78,35 @@ export default function PreviewPage() {
     if (el) el.scrollTop = el.scrollHeight;
   }, [logs]);
 
+  useEffect(() => {
+    if (info?.running) setDrafts(info.drafts);
+  }, [info?.running, info?.drafts]);
+
   const start = async () => {
     if (busy) return;
     setBusy("start");
     setErr(null);
     try {
-      const s = await PreviewService.StartPreview(0);
+      const s = await PreviewService.StartPreview(0, drafts);
       setInfo(s);
     } catch (e) {
+      setErr(errorInfo(e));
+      void refresh();
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const changeDrafts = async (next: boolean) => {
+    setDrafts(next);
+    if (!running || busy) return;
+    setBusy("start");
+    setErr(null);
+    try {
+      const s = await PreviewService.StartPreview(0, next);
+      setInfo(s);
+    } catch (e) {
+      setDrafts(!next);
       setErr(errorInfo(e));
       void refresh();
     } finally {
@@ -171,6 +193,9 @@ export default function PreviewPage() {
               ) : (
                 <span className={`${badge} bg-code text-muted`}>{t("preview.stopped")}</span>
               )}
+              {running && info?.drafts && (
+                <span className={`${badge} bg-accent-soft text-accent`}>{t("preview.draftsBadge")}</span>
+              )}
             </div>
             <p className="mb-3 min-h-[36px] text-[12px] leading-relaxed text-muted">
               {running && info?.url ? (
@@ -179,6 +204,22 @@ export default function PreviewPage() {
                 t("preview.localDesc")
               )}
             </p>
+            <label
+              className="mb-3 flex cursor-pointer select-none items-start gap-2 text-[12px] text-muted"
+              title={t("preview.includeDraftsHint")}
+            >
+              <input
+                type="checkbox"
+                checked={drafts}
+                disabled={busy !== null}
+                onChange={(e) => void changeDrafts(e.target.checked)}
+                className="mt-0.5 h-4 w-4 cursor-pointer"
+              />
+              <span>
+                <span className="text-ink">{t("preview.includeDrafts")}</span>
+                <span className="text-faint"> · {t("preview.includeDraftsHint")}</span>
+              </span>
+            </label>
             <div className="flex flex-wrap items-center gap-2">
               {running ? (
                 <>
@@ -216,7 +257,11 @@ export default function PreviewPage() {
                   ) : (
                     <Play size={15} />
                   )}
-                  {busy === "start" ? t("preview.starting") : t("preview.start")}
+                  {busy === "start"
+                    ? running
+                      ? t("preview.restarting")
+                      : t("preview.starting")
+                    : t("preview.start")}
                 </button>
               )}
             </div>

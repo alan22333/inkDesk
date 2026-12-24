@@ -1,9 +1,12 @@
 /**
- * Site-relative image paths ("/images/2026/12/pic.png") only resolve on the
- * deployed blog. In the desktop preview they must be read from the site
- * folder through the backend. Protocol-relative ("//cdn...") and absolute
- * URLs already work in the browser.
+ * Whether an image source in Markdown should be read through the backend.
+ * Site-relative ("/images/...") and post-relative ("./pic.png", "pic.png")
+ * paths only resolve on the deployed blog; absolute URLs with a scheme
+ * (https:, data:, ...) and protocol-relative ones already work in WebView.
  */
 export function shouldResolveImageSrc(src: string): boolean {
-  return src.startsWith("/") && !src.startsWith("//");
+  const s = src.trim();
+  if (!s || s.startsWith("#") || s.startsWith("//")) return false;
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(s)) return false;
+  return true;
 }

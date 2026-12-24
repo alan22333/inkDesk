@@ -18,6 +18,7 @@ type previewState struct {
 	proc       *runner.Process
 	port       int
 	url        string
+	drafts     bool
 	building   bool
 	buildJob   string // "build" or "deploy"
 	buildAbort context.CancelFunc
@@ -28,6 +29,7 @@ type PreviewInfo struct {
 	Running  bool   `json:"running"`
 	URL      string `json:"url"`
 	Port     int    `json:"port"`
+	Drafts   bool   `json:"drafts"`
 	Building bool   `json:"building"`
 }
 
@@ -52,12 +54,13 @@ func (s *PreviewService) PreviewStatus() PreviewInfo {
 	st := &s.core.preview
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	return PreviewInfo{Running: st.proc != nil, URL: st.url, Port: st.port, Building: st.building}
+	return PreviewInfo{Running: st.proc != nil, URL: st.url, Port: st.port, Drafts: st.drafts, Building: st.building}
 }
 
 // StartPreview starts the engine's preview server on the loopback interface
-// and waits until it answers on the port. port 0 picks a free port.
-func (s *PreviewService) StartPreview(port int) (PreviewInfo, error) {
+// and waits until it answers on the port. port 0 picks a free port. drafts
+// asks the engine to render posts from _drafts as well.
+func (s *PreviewService) StartPreview(port int, drafts bool) (PreviewInfo, error) {
 	site, err := s.core.open()
 	if err != nil {
 		return PreviewInfo{}, err
@@ -69,7 +72,7 @@ func (s *PreviewService) StartPreview(port int) (PreviewInfo, error) {
 			return PreviewInfo{}, errf("preview.port", "", "无法找到空闲端口：%v", err)
 		}
 	}
-	cmd, err := site.eng.PreviewCommand(site.root, port)
+	cmd, err := site.eng.PreviewCommand(site.root, port, drafts)
 	if err != nil {
 		return PreviewInfo{}, errf("preview.start", "在站点目录运行 npm install 安装依赖后再试", "无法启动预览：%v", err)
 	}
@@ -84,7 +87,7 @@ func (s *PreviewService) StartPreview(port int) (PreviewInfo, error) {
 	url := fmt.Sprintf("http://127.0.0.1:%d/", port)
 	st := &s.core.preview
 	st.mu.Lock()
-	st.proc, st.port, st.url = proc, port, url
+	st.proc, st.port, st.url, st.drafts = proc, port, url, drafts
 	st.mu.Unlock()
 
 	go func() {
@@ -92,7 +95,7 @@ func (s *PreviewService) StartPreview(port int) (PreviewInfo, error) {
 		st.mu.Lock()
 		ours := st.proc == proc
 		if ours {
-			st.proc, st.port, st.url = nil, 0, ""
+			st.proc, st.port, st.url, st.drafts = nil, 0, "", false
 		}
 		st.mu.Unlock()
 		if ours {
@@ -113,7 +116,7 @@ func (s *PreviewService) StartPreview(port int) (PreviewInfo, error) {
 		}
 		return PreviewInfo{}, errf("preview.start", guessHint(msg), "预览服务没有启动成功：%v", err)
 	}
-	return PreviewInfo{Running: true, URL: url, Port: port}, nil
+	return PreviewInfo{Running: true, URL: url, Port: port, Drafts: drafts}, nil
 }
 
 // StopPreview stops the preview server if it is running.
