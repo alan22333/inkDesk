@@ -86,7 +86,7 @@ function PostRow({
     <div
       id={`post-row-${index}`}
       className={`group grid ${GRID} cursor-pointer items-center gap-4 border-b border-line px-6 py-2.5 transition-colors hover:bg-hover ${
-        active ? "bg-hover" : ""
+        active ? "bg-hover shadow-[inset_2px_0_0_var(--accent)]" : ""
       }`}
       onClick={open}
     >
@@ -107,7 +107,7 @@ function PostRow({
             </span>
           )}
           {bodyHit && (
-            <span className={`${badge} shrink-0 bg-code text-muted`}>
+            <span className={`${badge} shrink-0 border border-line bg-raised text-muted`}>
               {t("posts.bodyMatch")}
             </span>
           )}
@@ -139,13 +139,17 @@ function PostRow({
       </span>
       <span>
         {post.page ? (
-          <span className={`${badge} bg-code text-muted`}>{t("posts.pageBadge")}</span>
+          <span className={`${badge} border border-line bg-raised text-muted`}>
+            {t("posts.pageBadge")}
+          </span>
         ) : (
           <span className={`${badge} ${statusBadgeClass(st)}`}>{t(`posts.status.${st}`)}</span>
         )}
       </span>
       <div
-        className="flex items-center justify-end gap-0.5 opacity-0 transition-opacity group-hover:opacity-100"
+        className={`flex items-center justify-end gap-0.5 transition-opacity ${
+          active ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -572,7 +576,7 @@ export default function PostsPage() {
       <header className="flex items-center gap-3 px-6 pb-3 pt-1">
         <h1 className="text-[18px] font-semibold">{t("posts.title")}</h1>
         {posts !== null && (
-          <span className="text-[12px] text-faint">
+          <span className="rounded-full bg-code px-2 py-0.5 text-[11.5px] tabular-nums text-muted">
             {filtered.length === posts.length
               ? t("posts.count", { n: posts.length })
               : t("posts.countFiltered", { n: filtered.length, total: posts.length })}

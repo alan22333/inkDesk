@@ -39,7 +39,7 @@
   --code-attr: light-dark(#75488a, #b99bd9);
 }
 
-:root/* macOS traffic lights need the hidden-titlebar strip; Windows and Linux keep
+/* macOS traffic lights need the hidden-titlebar strip; Windows and Linux keep
    the native title bar, so the app content starts right at the top. */
 :root[data-platform="mac"] {
   --titlebar-inset: 40px;

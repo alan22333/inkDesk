@@ -30,9 +30,15 @@ export function Sidebar() {
 
   return (
     <aside className="flex w-[72px] shrink-0 flex-col items-center border-r border-line bg-raised pb-3 pt-[var(--sidebar-top)]">
-      <div title={site?.name ?? "InkDesk"}>
-        <BrandMark size={40} className="drop-shadow-sm" />
-      </div>
+      <button
+        type="button"
+        title={site?.name ?? "InkDesk"}
+        aria-label={site?.name ?? "InkDesk"}
+        onClick={() => go("posts")}
+        className="rounded-[12px] transition-transform hover:scale-105 active:scale-95"
+      >
+        <BrandMark size={38} className="drop-shadow-sm" />
+      </button>
       <nav className="mt-5 flex flex-1 flex-col items-center gap-1">
         {NAV.map((item) => {
           const Icon = item.icon;
@@ -56,15 +62,17 @@ export function Sidebar() {
           );
         })}
       </nav>
-      <button
-        type="button"
-        title={t("nav.switchSite")}
-        aria-label={t("nav.switchSite")}
-        onClick={() => void pickAndOpenSite()}
-        className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink"
-      >
-        <FolderOpen size={18} strokeWidth={1.8} />
-      </button>
+      <div className="mt-2 flex w-full justify-center border-t border-line/70 pt-2">
+        <button
+          type="button"
+          title={t("nav.switchSite")}
+          aria-label={t("nav.switchSite")}
+          onClick={() => void pickAndOpenSite()}
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink"
+        >
+          <FolderOpen size={18} strokeWidth={1.8} />
+        </button>
+      </div>
     </aside>
   );
 }
