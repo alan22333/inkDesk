@@ -399,7 +399,7 @@ export default function EditorPage({ path }: { path: string }) {
   if (loadErr) {
     return (
       <div className="flex h-screen flex-col bg-paper">
-        <div className="h-10 shrink-0 bg-raised" />
+        <div className="h-[var(--titlebar-inset)] shrink-0 bg-raised" />
         <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8">
           <ErrorBox info={loadErr} className="w-full max-w-md" />
           <button type="button" className={btn} onClick={() => closePost()}>
@@ -413,7 +413,7 @@ export default function EditorPage({ path }: { path: string }) {
   if (!detail || !draft) {
     return (
       <div className="flex h-screen flex-col bg-paper">
-        <div className="h-10 shrink-0 bg-raised" />
+        <div className="h-[var(--titlebar-inset)] shrink-0 bg-raised" />
         <div className="flex flex-1 items-center justify-center text-[13px] text-faint">
           {t("editor.loading")}
         </div>
@@ -452,7 +452,7 @@ export default function EditorPage({ path }: { path: string }) {
 
   return (
     <div className="flex h-screen flex-col bg-paper text-ink">
-      <div className="h-10 shrink-0 bg-raised" />
+      <div className="h-[var(--titlebar-inset)] shrink-0 bg-raised" />
       <header className="flex h-[52px] shrink-0 items-center gap-3 border-b border-line bg-raised px-4">
         <button
           type="button"

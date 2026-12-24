@@ -40,7 +40,7 @@ export default function Welcome() {
 
   return (
     <div className="flex h-screen flex-col bg-paper text-ink">
-      <div className="h-10 shrink-0" />
+      <div className="h-[var(--titlebar-inset)] shrink-0" />
       <div className="flex flex-1 items-center justify-center overflow-auto p-8">
         <div className="w-full max-w-[440px] pb-10">
           <div className="mb-10 text-center">

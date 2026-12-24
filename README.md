@@ -33,6 +33,7 @@ InkDesk 是一个开源的桌面应用，把 Hexo 等静态博客的**文章管�
   - 勾选文件暂存 / 取消暂存，输入或自动生成提交信息（如「新增文章：xxx」），提交并推送；「检查远程」刷新远程状态，「拉取合并」以快进（`--ff-only`）方式同步远程新提交，远程领先时给出提示。
   - 推送成功后给出站点与 Netlify 入口链接。
   - 只做 `add / commit / push / fetch / pull --ff-only`，**绝不**强推、重置或丢弃修改；非快进、分支分叉、认证失败等问题只给出处理建议。
+- **跨平台**：macOS / Windows / Linux 共用同一套核心；Node 探测、回收站、控制台窗口隐藏、标题栏留白按平台适配。Windows 试用版与验证清单见 [docs/platform.md](docs/platform.md)，CI 在三平台运行内部测试与前端检查。
 - **图片方案（可插拔）**
   - 本地目录（默认）：保存到 `source/images/YYYY/MM/`，插入 `/images/YYYY/MM/文件名`。
   - 图床：兼容 PicGo 的 HTTP 上传接口（multipart 表单），可自定义字段名、请求头与返回 JSON 的取值路径，并可在设置页测试连通性。
@@ -44,7 +45,11 @@ InkDesk 是一个开源的桌面应用，把 Hexo 等静态博客的**文章管�
 
 ### 直接使用打包好的应用
 
-`bin/inkdesk.app` 是 macOS 应用包（ad-hoc 签名，首次打开需在「系统设置 → 隐私与安全性」里允许）。也可以从终端直接打开某个博客：
+`bin/inkdesk.app` 是 macOS 应用包（ad-hoc 签名，首次打开需在「系统设置 → 隐私与安全性」里允许）。
+
+Windows 10/11 (x64) 的试用版单文件是 `bin/inkdesk-windows-amd64.exe`（打包好的发送版：`bin/inkdesk-windows-amd64.zip`，内含 `README-Windows.txt`）（未签名，首次运行需在 SmartScreen 里选「更多信息 → 仍要运行」；需要系统有 WebView2 Runtime 和 Node.js、Git for Windows）。给 Windows 试用者的检查清单与已知差异见 [docs/platform.md](docs/platform.md)。
+
+也可以从终端直接打开某个博客：
 
 ```sh
 bin/inkdesk /path/to/your-blog
@@ -68,6 +73,9 @@ wails3 generate bindings -ts -i   # 生成 frontend/bindings（不入库）
 wails3 dev                        # 开发模式（热重载）
 wails3 build                      # 产物：bin/inkdesk
 wails3 package                    # 产物：bin/inkdesk.app
+
+# 在 macOS 上交叉编译 Windows x64 试用版（需要 GOARCH=amd64）：
+GOARCH=amd64 wails3 build GOOS=windows   # 产物：bin/inkdesk.exe
 ```
 
 > `frontend/bindings` 由 `wails3 generate bindings -ts -i` 生成并已加入 `.gitignore`；`wails3 build` 也会自动重新生成。
@@ -83,7 +91,7 @@ wails3 package                    # 产物：bin/inkdesk.app
 
 - 所有写文件操作都是「先备份 → 写临时文件 → 原子替换」。被覆盖的旧文件保存在
   `~/Library/Application Support/InkDesk/backups/<站点哈希>/<原相对路径目录>/<时间戳>-<文件名>`（同一目录下最多保留最近 40 份）。
-- 删除文章优先移到系统回收站；跨卷或不可用时退回到应用备份目录。
+- 删除文章优先移到系统回收站（macOS `~/.Trash` / Linux FreeDesktop 回收站 / Windows 回收站）；跨卷、系统回收站不可用或 Windows 需要「撤销」副本时，会在应用备份目录留一份副本。详见 [docs/platform.md](docs/platform.md)。
 - 所有命令直接执行，不经过 shell；前端传入的路径都限定在站点根目录内。
 - Git 只提供 状态 / diff / 暂存 / 取消暂存 / 提交 / 推送 / 拉取。
 - 预览服务随应用退出自动终止。

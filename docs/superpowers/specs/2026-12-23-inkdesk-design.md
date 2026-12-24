@@ -90,14 +90,14 @@ engine.Engine 接口 ── hexo（v1） / hugo（规划） / jekyll（规划）
 - 历史版本：`History` / `VersionContent` / `RestoreVersion` 基于 `git log -- <path>`、`git show <rev>:<path>`；恢复只原子写入工作区并先备份当前文件，不改写 Git 历史。
 - 正文搜索：`SearchBodies` 读正文做全词匹配（不区分大小写），与列表元数据筛选在纯函数 `filterPosts` 里取并集。
 - 关闭保护：窗口关闭走 Wails `RegisterHook(WindowClosing)` 取消关闭并触发 `app:flush` 事件；Cmd+Q 由 `application.Options.ShouldQuit` 拦截；前端 `flushAll` 保存后调用 `AppService.FinishClose`，失败则 `AbortClose`，超时（4 秒）兜底放行。
-- 删除走系统回收站（macOS `~/.Trash`，`INKDESK_NO_TRASH=1` 可禁用），失败退回备份目录的 `trash/`；`Restore(trash, rel)` 只接受这两个受信任目录里的文件，且拒绝覆盖已存在的原位置文件。
+- 删除走系统回收站：`internal/platform/trash_*.go` 分别实现 macOS `~/.Trash`、Linux FreeDesktop 回收站（含 `.trashinfo`）与 Windows `SHFileOperationW` 回收站；`INKDESK_NO_TRASH=1` 可禁用系统回收站。删除前总会在备份目录 `trash/` 留一份副本——它既是回退目标，也是 Windows 上「撤销」的来源（Windows 回收站不可寻址）；`Restore(trash, rel)` 只接受系统回收站目录与备份 `trash/` 里的文件，且拒绝覆盖已存在的原位置文件，恢复 Linux 文件时清理对应 `.trashinfo`。
 - 重命名：`PreviewRename` 先算新旧 URL，`urlChanged` 时前端弹出警告对比；只允许同目录改文件名。
 - 配置：`SetValue` 按 schema 校验字段存在与类型并走 yamlio；`SaveRaw` 先 `yaml.Unmarshal` 验证根为映射。
 - 预览/构建：`StartPreview(port, drafts)` 通过 `PreviewCommand` 透传 `--draft`；预览服务进程退出或应用退出时清理；`Build` 串行（`build.busy`）、可 `CancelBuild`；每个任务以 `job:line` 流式输出、结束时 `job:done`；失败时 `guessHint` 识别依赖缺失 / 端口占用 / YAML 错误。
 
 ## 前端
 
-- **布局 B**：左侧 72px 窄导航（文章 / 站点配置 / 主题配置 / 预览 / 部署 / 设置 + 切换站点）；主区撑满；点文章进入全宽写作视图。macOS 顶栏用 `TitleBarHiddenInset` + 40px 不可见标题栏（原生可拖动），页面内容从 40px 以下开始。
+- **布局 B**：左侧 72px 窄导航（文章 / 站点配置 / 主题配置 / 预览 / 部署 / 设置 + 切换站点）；主区撑满；点文章进入全宽写作视图。macOS 顶栏用 `TitleBarHiddenInset` + 40px 不可见标题栏（原生可拖动）；Windows/Linux 保留原生标题栏。`lib/platform.ts` 把 `data-platform` 写到 `<html>`，CSS 变量 `--titlebar-inset` / `--sidebar-top` 只在 macOS 预留 40px。
 - **写作视图**：顶部栏（返回、标题/路径、保存状态、历史版本、分栏/源码/预览切换、发布草稿 / 退回草稿、去部署）；摘要条方案 C（标题输入 + 分类/标签/日期/摘要/toc 行内控件 + 「其他字段」面板，含 `published: false` 开关与额外 YAML 字段增删改）；正文 CodeMirror 6 + 右侧 markdown-it 预览（`useDeferredValue` 防打字卡顿）；约 1 秒自动保存 + Cmd/Ctrl+S；保存串行化队列；冲突横幅提供「另存为副本」「重新加载」；`HistoryDialog` 列表 + 内容预览 + 恢复。
 - **图片插入**：源码区捕获 paste/drop 中的图片 → `ImageService.SaveImage(dataURL)` → 在光标处插入 `![alt](url)`。
 - **列表页**：筛选/排序为纯函数（`src/lib/posts.ts`，有 Vitest 测试）；正文搜索 250ms 防抖调用 `SearchBodies`；每批 50 篇渲染 + 「显示更多」；方向键 / Enter 键盘导航；重命名对话框防抖调用 `PreviewRename`；删除确认，成功 Toast 带「撤销」；新建独立页面后 Toast 带「加入导航菜单」（`ConfigService.AddMenuItem` 保注释写 `menu`）。

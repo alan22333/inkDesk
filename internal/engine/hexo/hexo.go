@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -16,6 +15,7 @@ import (
 	"time"
 
 	"github.com/alan22333/inkdesk/internal/engine"
+	"github.com/alan22333/inkdesk/internal/platform"
 	"github.com/alan22333/inkdesk/internal/runner"
 	"gopkg.in/yaml.v3"
 )
@@ -146,40 +146,11 @@ func (h *Hexo) command(root string, args ...string) (runner.Cmd, error) {
 	}, nil
 }
 
-// findNode locates the node executable. Apps launched from the macOS
-// Finder do not inherit the shell PATH, so common install locations are
-// tried when node is not on PATH.
+// findNode locates the node executable, including installs that are not on
+// the PATH of a desktop-launched app. The per-OS search lives in package
+// platform.
 func findNode() (string, error) {
-	if p, err := exec.LookPath("node"); err == nil {
-		return p, nil
-	}
-	home, _ := os.UserHomeDir()
-	candidates := []string{
-		"/opt/homebrew/bin/node",
-		"/usr/local/bin/node",
-	}
-	if home != "" {
-		candidates = append(candidates,
-			filepath.Join(home, ".volta", "bin", "node"),
-			filepath.Join(home, ".local", "bin", "node"),
-			filepath.Join(home, "n", "bin", "node"),
-		)
-		// nvm and fnm installs
-		for _, pattern := range []string{
-			filepath.Join(home, ".nvm", "versions", "node", "*", "bin", "node"),
-			filepath.Join(home, ".fnm", "node-versions", "*", "installation", "bin", "node"),
-		} {
-			if matches, _ := filepath.Glob(pattern); len(matches) > 0 {
-				candidates = append(candidates, matches[len(matches)-1])
-			}
-		}
-	}
-	for _, c := range candidates {
-		if fi, err := os.Stat(c); err == nil && !fi.IsDir() {
-			return c, nil
-		}
-	}
-	return "", errors.New("Node.js was not found. Install Node.js (nodejs.org or `brew install node`) and reopen InkDesk.")
+	return platform.FindNode()
 }
 
 // NewPost computes the path and scaffold content for a new post file.

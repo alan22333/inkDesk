@@ -101,6 +101,9 @@ type testApp struct {
 
 func newTestApp(t *testing.T) (*testApp, string) {
 	t.Helper()
+	// Keep tests away from the developer's real trash; deletion then uses the
+	// backup trash folder, which exercises the same Restore path.
+	t.Setenv("INKDESK_NO_TRASH", "1")
 	root, cfgDir := newTestSite(t)
 	st, err := settings.Open(cfgDir)
 	if err != nil {

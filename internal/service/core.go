@@ -17,6 +17,7 @@ import (
 
 	"github.com/alan22333/inkdesk/internal/engine"
 	"github.com/alan22333/inkdesk/internal/git"
+	"github.com/alan22333/inkdesk/internal/platform"
 	"github.com/alan22333/inkdesk/internal/settings"
 )
 
@@ -229,66 +230,34 @@ func sha256hex(b []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// trash moves abs into the user's trash (macOS ~/.Trash) and falls back to
-// the backups folder when no trash is available or the move fails. It
-// returns where the file ended up.
-func (c *Core) trash(site *openSite, abs string, name string) (string, error) {
-	if dir := userTrashDir(); dir != "" {
-		target := uniquePath(filepath.Join(dir, name))
-		if err := os.Rename(abs, target); err == nil {
-			return target, nil
-		}
-	}
+// trash moves abs into the system trash. InkDesk always keeps a copy in its
+// own backup trash first: it is the undo source on Windows (where the
+// Recycle Bin has no addressable path), and the fallback destination when the
+// system trash is unavailable (Linux without XDG, INKDESK_NO_TRASH, errors).
+func (c *Core) trash(site *openSite, abs, name string) (string, error) {
 	sum := sha256.Sum256([]byte(site.root))
 	siteID := hex.EncodeToString(sum[:4])
 	dir := filepath.Join(c.st.BackupDir(), siteID, "trash")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	target := uniquePath(filepath.Join(dir, time.Now().Format("20060102-150405")+"-"+name))
-	if err := os.Rename(abs, target); err == nil {
-		return target, nil
-	}
-	// Different volume: copy then remove.
-	data, err := os.ReadFile(abs)
-	if err != nil {
+	copyPath := platform.UniquePath(filepath.Join(dir, time.Now().Format("20060102-150405")+"-"+name))
+	if err := platform.CopyFile(abs, copyPath); err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(target, data, 0o644); err != nil {
-		return "", err
+	where, sysErr := platform.Trash(abs, name)
+	if sysErr == nil {
+		if where != "" {
+			// macOS/Linux: the system trash entry itself is the undo source.
+			_ = os.Remove(copyPath)
+			return where, nil
+		}
+		// Windows: the Recycle Bin took the file; keep the copy for undo.
+		return copyPath, nil
 	}
 	if err := os.Remove(abs); err != nil {
-		return "", err
+		_ = os.Remove(copyPath)
+		return "", fmt.Errorf("system trash (%v) failed and removing the original failed: %w", sysErr, err)
 	}
-	return target, nil
-}
-
-func userTrashDir() string {
-	if os.Getenv("INKDESK_NO_TRASH") != "" {
-		return ""
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	dir := filepath.Join(home, ".Trash")
-	if fi, err := os.Stat(dir); err == nil && fi.IsDir() {
-		return dir
-	}
-	return ""
-}
-
-// uniquePath appends -1, -2, ... when path already exists.
-func uniquePath(p string) string {
-	if _, err := os.Stat(p); os.IsNotExist(err) {
-		return p
-	}
-	ext := path.Ext(p)
-	stem := strings.TrimSuffix(p, ext)
-	for i := 1; ; i++ {
-		candidate := fmt.Sprintf("%s-%d%s", stem, i, ext)
-		if _, err := os.Stat(candidate); os.IsNotExist(err) {
-			return candidate
-		}
-	}
+	return copyPath, nil
 }

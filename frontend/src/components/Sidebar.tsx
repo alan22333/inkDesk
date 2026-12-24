@@ -29,7 +29,7 @@ export function Sidebar() {
   const site = useApp((s) => s.site);
 
   return (
-    <aside className="flex w-[72px] shrink-0 flex-col items-center border-r border-line bg-raised pb-3 pt-11">
+    <aside className="flex w-[72px] shrink-0 flex-col items-center border-r border-line bg-raised pb-3 pt-[var(--sidebar-top)]">
       <div title={site?.name ?? "InkDesk"}>
         <BrandMark size={40} className="drop-shadow-sm" />
       </div>

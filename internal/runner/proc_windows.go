@@ -5,11 +5,18 @@ package runner
 import (
 	"os/exec"
 	"strconv"
+	"syscall"
 )
 
-// configureProcess needs nothing: Windows has no process groups to set up,
-// and taskkill terminates the whole tree.
-func configureProcess(cmd *exec.Cmd) {}
+// createNoWindow keeps node.exe and git.exe from flashing a console window
+// when InkDesk is built as a GUI app (windowsgui subsystem).
+const createNoWindow = 0x08000000
+
+// configureProcess starts the child without a console window. Windows has no
+// process groups to set up; taskkill /T terminates the whole tree instead.
+func configureProcess(cmd *exec.Cmd) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: createNoWindow, HideWindow: true}
+}
 
 func terminate(cmd *exec.Cmd) error { return kill(cmd) }
 

@@ -15,6 +15,7 @@ import (
 
 	"github.com/alan22333/inkdesk/internal/engine"
 	"github.com/alan22333/inkdesk/internal/git"
+	"github.com/alan22333/inkdesk/internal/platform"
 	"github.com/alan22333/inkdesk/internal/post"
 )
 
@@ -698,8 +699,10 @@ func (s *PostService) restoreAllowed(site *openSite, trash string) bool {
 	if trash == "" || strings.ContainsRune(trash, 0) {
 		return false
 	}
-	if dir := userTrashDir(); dir != "" && filepath.Dir(trash) == filepath.Clean(dir) {
-		return true
+	for _, dir := range platform.TrashDirs() {
+		if dir != "" && filepath.Dir(trash) == filepath.Clean(dir) {
+			return true
+		}
 	}
 	sum := sha256.Sum256([]byte(site.root))
 	dir := filepath.Join(s.core.st.BackupDir(), hex.EncodeToString(sum[:4]), "trash")
@@ -742,6 +745,7 @@ func (s *PostService) Restore(trash string, rel string) (PostDetail, error) {
 		}
 		_ = os.Remove(trash)
 	}
+	platform.AfterRestore(trash)
 	raw, err := os.ReadFile(abs)
 	if err != nil {
 		return PostDetail{}, errf("post.read", "", "无法读取恢复后的文章：%v", err)

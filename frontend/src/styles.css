@@ -8,6 +8,10 @@
  */
 :root {
   color-scheme: light dark;
+  /* Window chrome: macOS uses a hidden inset title bar, other platforms keep
+     the native one, so the spacer is only reserved there. */
+  --titlebar-inset: 0px;
+  --sidebar-top: 12px;
   --paper: light-dark(#f7f3ec, #15161a);
   --raised: light-dark(#fffdf8, #1d1e23);
   --hover: light-dark(#f0eadf, #27282f);
@@ -35,7 +39,14 @@
   --code-attr: light-dark(#75488a, #b99bd9);
 }
 
-:root[data-appearance="light"] {
+:root/* macOS traffic lights need the hidden-titlebar strip; Windows and Linux keep
+   the native title bar, so the app content starts right at the top. */
+:root[data-platform="mac"] {
+  --titlebar-inset: 40px;
+  --sidebar-top: 44px;
+}
+
+[data-appearance="light"] {
   color-scheme: light;
 }
 :root[data-appearance="dark"] {
@@ -64,9 +75,10 @@
 }
 
 @theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
-    "Microsoft YaHei", "Segoe UI", sans-serif;
-  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, "PingFang SC",
+    "Microsoft YaHei", "Hiragino Sans GB", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas,
+    "Liberation Mono", monospace;
 }
 
 html,

@@ -9,10 +9,10 @@ platform: "linux"
 version: "0.1.0"
 section: "default"
 priority: "extra"
-maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
-description: "A desktop app for managing static blogs"
+maintainer: "InkDesk contributors <dev@inkdesk.local>"
+description: "A calm desktop studio for Hexo blogs"
 vendor: "InkDesk"
-homepage: "https://wails.io"
+homepage: "https://github.com/alan22333/inkDesk"
 license: "MIT"
 release: "1"
 

@@ -3,6 +3,7 @@ import { Events } from "@wailsio/runtime";
 import * as AppService from "../bindings/github.com/alan22333/inkdesk/internal/service/appservice";
 import { bootstrap } from "./actions";
 import { flushAll } from "./lib/closeGuard";
+import { applyPlatform } from "./lib/platform";
 import { Sidebar } from "./components/Sidebar";
 import { Toasts } from "./components/Toasts";
 import ConfigPage from "./pages/ConfigPage";
@@ -13,6 +14,8 @@ import PreviewPage from "./pages/PreviewPage";
 import SettingsPage from "./pages/SettingsPage";
 import Welcome from "./pages/Welcome";
 import { useApp } from "./store";
+
+applyPlatform();
 
 export default function App() {
   const booted = useApp((s) => s.booted);
@@ -76,7 +79,7 @@ export default function App() {
     screen = (
       <div className="flex h-screen bg-paper text-ink">
         <Sidebar />
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col pt-10">{page}</main>
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col pt-[var(--titlebar-inset)]">{page}</main>
       </div>
     );
   }
