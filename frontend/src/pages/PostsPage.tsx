@@ -119,7 +119,11 @@ function PostRow({
         {t("posts.words", { n: post.words })}
       </span>
       <span>
-        <span className={`${badge} ${statusBadgeClass(st)}`}>{t(`posts.status.${st}`)}</span>
+        {post.page ? (
+          <span className={`${badge} bg-code text-muted`}>{t("posts.pageBadge")}</span>
+        ) : (
+          <span className={`${badge} ${statusBadgeClass(st)}`}>{t(`posts.status.${st}`)}</span>
+        )}
       </span>
       <div
         className="flex items-center justify-end gap-0.5 opacity-0 transition-opacity group-hover:opacity-100"
@@ -233,8 +237,13 @@ function RenameDialog({
   onDone: (d: PostDetail) => void;
 }) {
   const { t } = useTranslation();
-  const base = post.path.split("/").pop() ?? post.path;
-  const [name, setName] = useState(base.replace(/\.(md|markdown)$/i, ""));
+  const parts = post.path.split("/");
+  const base = parts[parts.length - 1] ?? post.path;
+  const dirPage = !!post.page && /^index\.(md|markdown)$/i.test(base) && parts.length > 2;
+  const [name, setName] = useState(() => {
+    if (dirPage) return parts[parts.length - 2];
+    return base.replace(/\.(md|markdown)$/i, "");
+  });
   const [preview, setPreview] = useState<RenamePreview | null>(null);
   const [err, setErr] = useState<ErrorInfo | null>(null);
   const [busy, setBusy] = useState(false);
@@ -281,11 +290,12 @@ function RenameDialog({
     }
   };
 
+  const unchanged = !!preview && preview.newPath === preview.oldPath;
   const canSubmit =
-    !!preview && !preview.exists && !preview.problem && name.trim() !== "" && !busy;
+    !!preview && !unchanged && !preview.exists && !preview.problem && name.trim() !== "" && !busy;
 
   return (
-    <Modal title={t("rename.title")} onClose={onClose} width={540}>
+    <Modal title={t(dirPage ? "rename.titlePage" : "rename.title")} onClose={onClose} width={540}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -294,7 +304,9 @@ function RenameDialog({
         className="space-y-4"
       >
         <label className="block">
-          <span className="mb-1 block text-[12px] text-muted">{t("rename.fileName")}</span>
+          <span className="mb-1 block text-[12px] text-muted">
+            {t(dirPage ? "rename.dirName" : "rename.fileName")}
+          </span>
           <input
             autoFocus
             value={name}
@@ -304,7 +316,9 @@ function RenameDialog({
             }}
             className={`${input} font-mono`}
           />
-          <span className="mt-1 block text-[11px] text-faint">{t("rename.fileNameHint")}</span>
+          <span className="mt-1 block text-[11px] text-faint">
+            {t(dirPage ? "rename.pageNameHint" : "rename.fileNameHint")}
+          </span>
         </label>
 
         {preview && (
@@ -316,19 +330,24 @@ function RenameDialog({
               <div className="rounded-md border border-warn/40 bg-warn-soft px-2.5 py-2 text-warn">
                 <div className="flex items-center gap-1.5 font-medium">
                   <TriangleAlert size={13} />
-                  {t("rename.urlWarning")}
+                  {t(dirPage ? "rename.pageUrlWarning" : "rename.urlWarning")}
                 </div>
                 <div className="mt-1.5 space-y-0.5 font-mono text-[11.5px]">
                   <div className="truncate line-through opacity-70">{preview.oldURL}</div>
                   <div className="truncate">{preview.newURL}</div>
                 </div>
-                <div className="mt-1 text-[11px]">{t("rename.urlWarnDetail")}</div>
+                <div className="mt-1 text-[11px]">
+                  {t(dirPage ? "rename.pageUrlDetail" : "rename.urlWarnDetail")}
+                </div>
               </div>
             )}
-            {!preview.urlChanged && preview.urlKnown && (
+            {!unchanged && !preview.urlChanged && preview.urlKnown && (
               <div className="text-ok">{t("rename.urlSame")}</div>
             )}
-            {preview.exists && <div className="text-danger">{t("rename.exists")}</div>}
+            {unchanged && <div className="text-muted">{t("rename.unchanged")}</div>}
+            {!unchanged && preview.exists && (
+              <div className="text-danger">{t("rename.exists")}</div>
+            )}
             {preview.problem && <div className="text-danger">{preview.problem}</div>}
           </div>
         )}

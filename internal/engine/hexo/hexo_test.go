@@ -4,6 +4,7 @@ import (
 	"crypto/sha1"
 	"encoding/hex"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -270,6 +271,46 @@ func TestPostURL(t *testing.T) {
 	}
 	if renamed != "/2025/12/28/新名字/" || renamed == got {
 		t.Errorf("renamed URL = %q", renamed)
+	}
+}
+
+func TestPostURLPages(t *testing.T) {
+	root := newSite(t, "")
+	cases := map[string]string{
+		"source/about/index.md":       "/about/",
+		"source/新的页面/index.md":        "/新的页面/",
+		"source/about/index.markdown": "/about/",
+		"source/foo.md":               "/foo.html",
+		"source/foo.markdown":         "/foo.html",
+		"source/index.md":             "/",
+	}
+	for rel, want := range cases {
+		got, err := hexoEngine.PostURL(root, rel, engine.PostRef{})
+		if err != nil {
+			t.Errorf("%s: %v", rel, err)
+			continue
+		}
+		if got != want {
+			t.Errorf("PostURL(%q) = %q, want %q", rel, got, want)
+		}
+	}
+	// Things that look like pages but live in reserved folders stay posts.
+	if got, err := hexoEngine.PostURL(root, "source/_posts/x.md", engine.PostRef{Title: "x", Date: "2025-01-02 03:04:05"}); err != nil || got != "/2025/01/02/x/" {
+		t.Errorf("post in _posts = %q, err %v", got, err)
+	}
+	if got, err := hexoEngine.PostURL(root, "source/images/pic.md", engine.PostRef{}); err != nil || got != "/images/pic.html" {
+		t.Errorf("markdown under images = %q, err %v", got, err)
+	}
+}
+
+func TestPostURLPagesWithRoot(t *testing.T) {
+	root := newSite(t, "url: https://example.com/blog\n")
+	got, err := hexoEngine.PostURL(root, "source/about/index.md", engine.PostRef{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "/blog/about/" {
+		t.Errorf("PostURL = %q", got)
 	}
 }
 
@@ -615,6 +656,57 @@ func TestCorpusPostURL(t *testing.T) {
 	t.Logf("%d posts matched a built page, %d not found in public/", checked, skipped)
 	if checked == 0 {
 		t.Error("no post URL matched a built page")
+	}
+}
+
+func TestCorpusPageURL(t *testing.T) {
+	root := os.Getenv("INKDESK_TEST_BLOG")
+	if root == "" {
+		t.Skip("set INKDESK_TEST_BLOG to a blog root to run this")
+	}
+	if _, err := os.Stat(filepath.Join(root, "public", "index.html")); err != nil {
+		t.Skip("the blog has no built public/ folder")
+	}
+	paths := hexoEngine.Paths(root)
+	checked := 0
+	err := filepath.WalkDir(filepath.Join(root, filepath.FromSlash(paths.SourceDir)), func(p string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return nil
+		}
+		name := d.Name()
+		if d.IsDir() {
+			if p != filepath.Join(root, filepath.FromSlash(paths.SourceDir)) && (strings.HasPrefix(name, "_") || strings.HasPrefix(name, ".")) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if strings.HasPrefix(name, "_") || !strings.HasSuffix(name, ".md") {
+			return nil
+		}
+		relOS, err := filepath.Rel(root, p)
+		if err != nil {
+			return nil
+		}
+		rel := filepath.ToSlash(relOS)
+		urlStr, err := hexoEngine.PostURL(root, rel, engine.PostRef{})
+		if err != nil {
+			t.Errorf("%s: %v", rel, err)
+			return nil
+		}
+		out := filepath.Join(root, "public", filepath.FromSlash(strings.TrimPrefix(urlStr, "/")), "index.html")
+		if _, err := os.Stat(out); err != nil {
+			t.Logf("%s: built page not found at %s", rel, urlStr)
+			return nil
+		}
+		checked++
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%d pages matched a built page", checked)
+	if checked == 0 {
+		t.Error("no page URL matched a built page")
 	}
 }
 

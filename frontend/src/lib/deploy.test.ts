@@ -126,6 +126,30 @@ describe("suggestCommitMessage", () => {
     ).toBe("更新其他 2 个文件");
   });
 
+  it("describes pages under source/", () => {
+    expect(
+      suggestCommitMessage(
+        [fc({ path: "source/新的页面/index.md", untracked: true, index: "?", work: "?" })],
+        paths,
+        "zh"
+      )
+    ).toBe("新增页面：新的页面");
+    expect(
+      suggestCommitMessage([fc({ path: "source/about/index.md", work: "M" })], paths, "zh")
+    ).toBe("更新页面：about");
+    expect(
+      suggestCommitMessage(
+        [
+          fc({ path: "source/_posts/a.md", work: "M" }),
+          fc({ path: "source/about/index.md", work: "M" }),
+          fc({ path: "_config.yml", work: "M" }),
+        ],
+        paths,
+        "zh"
+      )
+    ).toBe("更新文章：a；更新页面：about；更新站点配置");
+  });
+
   it("speaks English when asked", () => {
     const files = [
       fc({ path: "source/_posts/new-post.md", untracked: true, index: "?", work: "?" }),
@@ -157,5 +181,6 @@ describe("diff helpers", () => {
   it("extracts post titles from paths", () => {
     expect(postTitleFromPath("source/_posts/你好.markdown")).toBe("你好");
     expect(postTitleFromPath("source/_posts/2025-01-01-hello.md")).toBe("2025-01-01-hello");
+    expect(postTitleFromPath("source/新的页面/index.md")).toBe("新的页面");
   });
 });

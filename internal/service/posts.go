@@ -29,6 +29,7 @@ type PostSummary struct {
 	Tags       []string       `json:"tags"`
 	Categories []string       `json:"categories"`
 	Draft      bool           `json:"draft"` // lives in _drafts
+	Page       bool           `json:"page"`  // a page under source/, not a post
 	Published  *bool          `json:"published"`
 	TOC        *bool          `json:"toc"`
 	Words      int            `json:"words"`
@@ -88,7 +89,27 @@ type RenamePreview struct {
 	Problem    string `json:"problem,omitempty"`
 }
 
-// List returns every post in _posts and _drafts.
+// postKind says where a file lives: a published post, a draft, or a page.
+type postKind int
+
+const (
+	kindPost postKind = iota
+	kindDraft
+	kindPage
+)
+
+// kindOfRel classifies a validated post/page path.
+func kindOfRel(paths engine.Paths, rel string) postKind {
+	if paths.Posts != "" && strings.HasPrefix(rel, paths.Posts+"/") {
+		return kindPost
+	}
+	if paths.Drafts != "" && strings.HasPrefix(rel, paths.Drafts+"/") {
+		return kindDraft
+	}
+	return kindPage
+}
+
+// List returns every post in _posts, draft in _drafts and page under source.
 func (s *PostService) List() ([]PostSummary, error) {
 	site, err := s.core.open()
 	if err != nil {
@@ -97,37 +118,51 @@ func (s *PostService) List() ([]PostSummary, error) {
 	paths := site.paths()
 	out := []PostSummary{}
 	for _, dir := range []struct {
-		rel   string
-		draft bool
+		rel  string
+		kind postKind
 	}{
-		{paths.Posts, false},
-		{paths.Drafts, true},
+		{paths.Posts, kindPost},
+		{paths.Drafts, kindDraft},
 	} {
-		root := site.abs(dir.rel)
-		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, walkErr error) error {
-			if walkErr != nil {
-				return nil
-			}
-			name := d.Name()
-			if d.IsDir() {
-				if p != root && (strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_")) {
-					return filepath.SkipDir
-				}
-				return nil
-			}
-			if strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") || !isPostFile(name) {
-				return nil
-			}
-			relOS, err := filepath.Rel(site.root, p)
-			if err != nil {
-				return nil
-			}
-			rel := filepath.ToSlash(relOS)
-			out = append(out, s.summarize(site, rel, dir.draft))
-			return nil
-		})
+		if dir.rel == "" {
+			continue
+		}
+		out = append(out, s.walkMarkdown(site, dir.rel, dir.kind)...)
+	}
+	// Pages are Markdown files below source/ outside _posts and _drafts.
+	if paths.SourceDir != "" {
+		out = append(out, s.walkMarkdown(site, paths.SourceDir, kindPage)...)
 	}
 	return out, nil
+}
+
+// walkMarkdown collects Markdown files under dir, skipping hidden and
+// underscore-prefixed entries (which includes _posts and _drafts).
+func (s *PostService) walkMarkdown(site *openSite, dir string, kind postKind) []PostSummary {
+	root := site.abs(dir)
+	out := []PostSummary{}
+	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return nil
+		}
+		name := d.Name()
+		if d.IsDir() {
+			if p != root && (strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_")) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") || !isPostFile(name) {
+			return nil
+		}
+		relOS, err := filepath.Rel(site.root, p)
+		if err != nil {
+			return nil
+		}
+		out = append(out, s.summarize(site, filepath.ToSlash(relOS), kind))
+		return nil
+	})
+	return out
 }
 
 func isPostFile(name string) bool {
@@ -135,8 +170,8 @@ func isPostFile(name string) bool {
 	return strings.HasSuffix(lower, ".md") || strings.HasSuffix(lower, ".markdown")
 }
 
-func (s *PostService) summarize(site *openSite, rel string, draft bool) PostSummary {
-	sum := PostSummary{Path: rel, Draft: draft, Tags: []string{}, Categories: []string{}, Warnings: []post.Warning{}}
+func (s *PostService) summarize(site *openSite, rel string, kind postKind) PostSummary {
+	sum := PostSummary{Path: rel, Draft: kind == kindDraft, Page: kind == kindPage, Tags: []string{}, Categories: []string{}, Warnings: []post.Warning{}}
 	raw, err := os.ReadFile(site.abs(rel))
 	if err != nil {
 		sum.Broken = "无法读取文件: " + err.Error()
@@ -219,7 +254,7 @@ func (s *PostService) Get(rel string) (PostDetail, error) {
 	if err != nil {
 		return PostDetail{}, err
 	}
-	rel, draft, err := s.checkPostPath(site, rel)
+	rel, kind, err := s.checkPostPath(site, rel)
 	if err != nil {
 		return PostDetail{}, err
 	}
@@ -227,15 +262,15 @@ func (s *PostService) Get(rel string) (PostDetail, error) {
 	if err != nil {
 		return PostDetail{}, errf("post.read", "", "无法读取文章：%v", err)
 	}
-	return s.detailFrom(site, rel, draft, raw)
+	return s.detailFrom(site, rel, kind, raw)
 }
 
-func (s *PostService) detailFrom(site *openSite, rel string, draft bool, raw []byte) (PostDetail, error) {
+func (s *PostService) detailFrom(site *openSite, rel string, kind postKind, raw []byte) (PostDetail, error) {
 	p, err := post.Parse(raw)
 	if err != nil {
 		return PostDetail{}, errf("post.parse", "请检查 Front Matter 的 YAML 语法", "这篇文章的 Front Matter 无法解析：%v", err)
 	}
-	sum := PostSummary{Path: rel, Draft: draft, Tags: []string{}, Categories: []string{}}
+	sum := PostSummary{Path: rel, Draft: kind == kindDraft, Page: kind == kindPage, Tags: []string{}, Categories: []string{}}
 	if fi, err := os.Stat(site.abs(rel)); err == nil {
 		sum.Size = fi.Size()
 		sum.ModTime = fi.ModTime().UnixMilli()
@@ -254,20 +289,46 @@ func (s *PostService) detailFrom(site *openSite, rel string, draft bool, raw []b
 	}, nil
 }
 
-// checkPostPath validates that rel is a post file under _posts or _drafts.
-func (s *PostService) checkPostPath(site *openSite, rel string) (clean string, draft bool, err error) {
+// checkPostPath validates that rel is a post under _posts, a draft under
+// _drafts, or a Markdown page below the source directory.
+func (s *PostService) checkPostPath(site *openSite, rel string) (clean string, kind postKind, err error) {
 	clean, err = cleanRel(rel)
 	if err != nil {
-		return "", false, err
+		return "", 0, err
 	}
 	paths := site.paths()
 	switch {
-	case strings.HasPrefix(clean, paths.Posts+"/"):
-		return clean, false, nil
-	case strings.HasPrefix(clean, paths.Drafts+"/"):
-		return clean, true, nil
+	case paths.Posts != "" && strings.HasPrefix(clean, paths.Posts+"/"):
+		return clean, kindPost, nil
+	case paths.Drafts != "" && strings.HasPrefix(clean, paths.Drafts+"/"):
+		return clean, kindDraft, nil
+	case paths.SourceDir != "" && isPageRel(paths, clean):
+		return clean, kindPage, nil
 	}
-	return "", false, errf("post.outside", "", "路径不在文章目录内：%q", rel)
+	return "", 0, errf("post.outside", "只能编辑 _posts、_drafts 或 source 下的 Markdown 页面", "路径不在文章目录内：%q", rel)
+}
+
+// isPageRel reports whether clean is a Markdown page below the source dir:
+// not inside an underscore/dot entry, and with a Markdown extension.
+func isPageRel(paths engine.Paths, clean string) bool {
+	rest, ok := strings.CutPrefix(clean, paths.SourceDir+"/")
+	if !ok || rest == "" {
+		return false
+	}
+	segments := strings.Split(rest, "/")
+	for _, seg := range segments {
+		if seg == "" || strings.HasPrefix(seg, ".") || strings.HasPrefix(seg, "_") {
+			return false
+		}
+	}
+	return isPostFile(segments[len(segments)-1])
+}
+
+// isDirPage reports whether rel is an index page whose folder defines its URL
+// (source/about/index.md -> /about/).
+func isDirPage(rel string) bool {
+	base := strings.ToLower(path.Base(rel))
+	return base == "index.md" || base == "index.markdown"
 }
 
 // Save writes the editor state back to disk. Only fields whose values differ
@@ -277,7 +338,7 @@ func (s *PostService) Save(req SavePostRequest) (PostDetail, error) {
 	if err != nil {
 		return PostDetail{}, err
 	}
-	rel, draft, err := s.checkPostPath(site, req.Path)
+	rel, kind, err := s.checkPostPath(site, req.Path)
 	if err != nil {
 		return PostDetail{}, err
 	}
@@ -343,7 +404,7 @@ func (s *PostService) Save(req SavePostRequest) (PostDetail, error) {
 			return PostDetail{}, errf("post.write", "", "写入文章失败：%v", err)
 		}
 	}
-	return s.detailFrom(site, rel, draft, out)
+	return s.detailFrom(site, rel, kind, out)
 }
 
 // Create makes a new post file from the engine's scaffold.
@@ -367,8 +428,7 @@ func (s *PostService) Create(req CreatePostRequest) (PostDetail, error) {
 	if err := writeFileAtomic(abs, res.Content, 0o644); err != nil {
 		return PostDetail{}, errf("post.write", "", "写入文章失败：%v", err)
 	}
-	draft := strings.HasPrefix(rel, site.paths().Drafts+"/")
-	return s.detailFrom(site, rel, draft, res.Content)
+	return s.detailFrom(site, rel, kindOfRel(site.paths(), rel), res.Content)
 }
 
 // PreviewRename computes the effect of a rename without touching the disk.
@@ -377,16 +437,21 @@ func (s *PostService) PreviewRename(req RenameRequest) (RenamePreview, error) {
 	if err != nil {
 		return RenamePreview{}, err
 	}
-	rel, draft, err := s.checkPostPath(site, req.Path)
+	rel, kind, err := s.checkPostPath(site, req.Path)
 	if err != nil {
 		return RenamePreview{}, err
 	}
-	newRel, perr := renamedRel(rel, req.NewName)
+	newRel, perr := renamedRel(kind, site.paths().SourceDir, rel, req.NewName)
 	if perr != "" {
 		return RenamePreview{OldPath: rel, NewPath: rel, Problem: perr}, nil
 	}
 	pv := RenamePreview{OldPath: rel, NewPath: newRel}
-	if _, err := os.Stat(site.abs(newRel)); err == nil {
+	if kind == kindPage && isDirPage(newRel) && path.Dir(newRel) != site.paths().SourceDir {
+		// A folder page is renamed as a whole, so a conflict is a folder.
+		if _, err := os.Stat(filepath.Dir(site.abs(newRel))); err == nil {
+			pv.Exists = true
+		}
+	} else if _, err := os.Stat(site.abs(newRel)); err == nil {
 		pv.Exists = true
 	}
 	raw, err := os.ReadFile(site.abs(rel))
@@ -394,7 +459,7 @@ func (s *PostService) PreviewRename(req RenameRequest) (RenamePreview, error) {
 		return pv, nil
 	}
 	p, err := post.Parse(raw)
-	if err != nil || draft {
+	if err != nil || kind == kindDraft {
 		return pv, nil
 	}
 	ref := engine.PostRef{Title: p.Title, Date: p.Date, Categories: p.Categories}
@@ -407,9 +472,11 @@ func (s *PostService) PreviewRename(req RenameRequest) (RenamePreview, error) {
 	return pv, nil
 }
 
-// renamedRel validates NewName and returns the new post path in the same
-// directory. A non-empty second result explains why the name is rejected.
-func renamedRel(rel, newName string) (string, string) {
+// renamedRel validates NewName and returns the new path. Posts and drafts
+// keep their directory; folder pages (source/name/index.md) are renamed by
+// renaming the folder. A non-empty second result explains why the name is
+// rejected.
+func renamedRel(kind postKind, sourceDir, rel, newName string) (string, string) {
 	name := strings.TrimSpace(newName)
 	if name == "" {
 		return "", "文件名不能为空"
@@ -419,6 +486,14 @@ func renamedRel(rel, newName string) (string, string) {
 	}
 	if strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
 		return "", "Hexo 会忽略以 . 或 _ 开头的文件"
+	}
+	if kind == kindPage && isDirPage(rel) && path.Dir(rel) != sourceDir {
+		// Swap the page's own folder for the new name, keeping its parent.
+		newRel := path.Join(path.Dir(path.Dir(rel)), name, path.Base(rel))
+		if newRel == rel {
+			return rel, ""
+		}
+		return newRel, ""
 	}
 	if !isPostFile(name) {
 		name += ".md"
@@ -448,15 +523,24 @@ func (s *PostService) Rename(req RenameRequest) (PostDetail, error) {
 	if err != nil {
 		return PostDetail{}, err
 	}
-	if err := os.Rename(site.abs(pv.OldPath), site.abs(pv.NewPath)); err != nil {
+	paths := site.paths()
+	oldAbs, newAbs := site.abs(pv.OldPath), site.abs(pv.NewPath)
+	if kind := kindOfRel(paths, pv.OldPath); kind == kindPage && isDirPage(pv.OldPath) && path.Dir(pv.OldPath) != paths.SourceDir {
+		if err := os.MkdirAll(filepath.Dir(newAbs), 0o755); err != nil {
+			return PostDetail{}, errf("post.rename", "", "重命名失败：%v", err)
+		}
+		if err := os.Rename(oldAbs, newAbs); err != nil {
+			return PostDetail{}, errf("post.rename", "", "重命名失败：%v", err)
+		}
+		_ = os.Remove(filepath.Dir(oldAbs)) // only succeeds when the old folder is now empty
+	} else if err := os.Rename(oldAbs, newAbs); err != nil {
 		return PostDetail{}, errf("post.rename", "", "重命名失败：%v", err)
 	}
-	draft := strings.HasPrefix(pv.NewPath, site.paths().Drafts+"/")
-	raw, err := os.ReadFile(site.abs(pv.NewPath))
+	raw, err := os.ReadFile(newAbs)
 	if err != nil {
 		return PostDetail{}, err
 	}
-	return s.detailFrom(site, pv.NewPath, draft, raw)
+	return s.detailFrom(site, pv.NewPath, kindOfRel(paths, pv.NewPath), raw)
 }
 
 // Delete removes a post file. It is moved to the trash (or to the backups
@@ -466,10 +550,11 @@ func (s *PostService) Delete(rel string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	clean, _, err := s.checkPostPath(site, rel)
+	clean, kind, err := s.checkPostPath(site, rel)
 	if err != nil {
 		return "", err
 	}
+	dirPage := kind == kindPage && isDirPage(clean) && path.Dir(clean) != site.paths().SourceDir
 	abs := site.abs(clean)
 	raw, err := os.ReadFile(abs)
 	if err != nil {
@@ -478,9 +563,17 @@ func (s *PostService) Delete(rel string) (string, error) {
 	if err := s.core.backup(site, clean, raw); err != nil {
 		return "", errf("post.backup", "", "备份失败，未删除：%v", err)
 	}
-	where, err := s.core.trash(site, abs, path.Base(clean))
+	name := path.Base(clean)
+	if dirPage {
+		// Keep the folder name visible in the Trash instead of "index.md".
+		name = path.Base(path.Dir(clean)) + path.Ext(clean)
+	}
+	where, err := s.core.trash(site, abs, name)
 	if err != nil {
 		return "", errf("post.delete", "", "移动到回收站失败：%v", err)
+	}
+	if dirPage {
+		_ = os.Remove(filepath.Dir(abs)) // drop the page folder when nothing else is in it
 	}
 	return where, nil
 }
@@ -491,11 +584,11 @@ func (s *PostService) Publish(rel string) (PostDetail, error) {
 	if err != nil {
 		return PostDetail{}, err
 	}
-	clean, draft, err := s.checkPostPath(site, rel)
+	clean, kind, err := s.checkPostPath(site, rel)
 	if err != nil {
 		return PostDetail{}, err
 	}
-	if !draft {
+	if kind != kindDraft {
 		return PostDetail{}, errf("post.publish", "", "这篇文章不在草稿目录中")
 	}
 	paths := site.paths()
@@ -513,5 +606,5 @@ func (s *PostService) Publish(rel string) (PostDetail, error) {
 	if err != nil {
 		return PostDetail{}, err
 	}
-	return s.detailFrom(site, newRel, false, raw)
+	return s.detailFrom(site, newRel, kindPost, raw)
 }

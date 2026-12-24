@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -252,6 +253,54 @@ func TestE2ECopy(t *testing.T) {
 	if _, err := os.Stat(createdAbs); !os.IsNotExist(err) {
 		t.Fatalf("deleted post still exists: %v", err)
 	}
+
+	// 7a. Pages (layout "page") live in their own folder, can be edited,
+	// renamed as a folder and deleted again.
+	page, err := posts.Create(CreatePostRequest{Title: "InkDesk E2E 页面 " + time.Now().Format("150405"), Layout: "page"})
+	if err != nil {
+		t.Fatalf("create page: %v", err)
+	}
+	if !page.Page || page.Draft || !strings.HasPrefix(page.Path, info.Paths.SourceDir+"/") || !strings.HasSuffix(page.Path, "/index.md") {
+		t.Fatalf("created page = %+v", page)
+	}
+	if page.URL == "" || !strings.HasSuffix(page.URL, "/") || page.URL == "/" {
+		t.Fatalf("page URL = %q", page.URL)
+	}
+	pd, err := posts.Get(page.Path)
+	if err != nil {
+		t.Fatalf("get page: %v", err)
+	}
+	if _, err := posts.Save(SavePostRequest{
+		Path: pd.Path, ContentHash: pd.ContentHash, Title: pd.Title, Date: pd.Date, TOC: pd.TOC,
+		Body: "# 页面\n\n页面正文\n",
+	}); err != nil {
+		t.Fatalf("save page: %v", err)
+	}
+	rpp, err := posts.PreviewRename(RenameRequest{Path: page.Path, NewName: "inkdesk-e2e-page"})
+	if err != nil {
+		t.Fatalf("preview page rename: %v", err)
+	}
+	wantNew := path.Join(path.Dir(path.Dir(page.Path)), "inkdesk-e2e-page", "index.md")
+	if rpp.NewPath != wantNew || !rpp.URLChanged || !rpp.URLKnown || !strings.HasSuffix(rpp.NewURL, "/inkdesk-e2e-page/") {
+		t.Fatalf("page rename preview = %+v (want new path %s)", rpp, wantNew)
+	}
+	moved, err := posts.Rename(RenameRequest{Path: page.Path, NewName: "inkdesk-e2e-page"})
+	if err != nil {
+		t.Fatalf("rename page: %v", err)
+	}
+	if moved.Path != wantNew || !moved.Page {
+		t.Fatalf("renamed page = %+v", moved)
+	}
+	if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(path.Dir(page.Path)))); !os.IsNotExist(err) {
+		t.Fatalf("old page folder still exists after rename: %v", err)
+	}
+	if _, err := posts.Delete(moved.Path); err != nil {
+		t.Fatalf("delete page: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(path.Dir(moved.Path)))); !os.IsNotExist(err) {
+		t.Fatalf("page folder still exists after delete: %v", err)
+	}
+	t.Logf("page lifecycle: %s -> %s", page.Path, rpp.NewURL)
 
 	// 7b. Pasting an image stores it under the site's image folder.
 	pngURL := "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="

@@ -32,7 +32,7 @@ import {
   type FileKind,
 } from "../lib/deploy";
 import { errorInfo, type ErrorInfo } from "../lib/errors";
-import { badge, btn, btnGhost, btnPrimary, card, iconBtn, input, linkBtn } from "../lib/ui";
+import { badge, btn, btnGhost, btnPrimary, card, iconBtn, inputBase, linkBtn } from "../lib/ui";
 import { useApp } from "../store";
 
 interface DiffState {
@@ -488,11 +488,11 @@ export default function DeployPage() {
                 if (e.key === "Enter") void doCommit();
               }}
               placeholder={t("deploy.messagePlaceholder")}
-              className={input}
+              className={`${inputBase} min-w-0 flex-1`}
             />
             <button
               type="button"
-              className={btnPrimary}
+              className={`${btnPrimary} shrink-0`}
               onClick={() => void doCommit()}
               disabled={busy !== null || !message.trim() || stagedCount === 0}
             >

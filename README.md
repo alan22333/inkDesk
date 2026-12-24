@@ -10,12 +10,13 @@ InkDesk 是一个开源的桌面应用，把 Hexo 等静态博客的**文章管�
 
 - **文章管理**
   - 列表：搜索标题/摘要/标签/分类，按状态（已发布 / 草稿 / 未发布）筛选，按分类层级与标签筛选，按日期 / 标题 / 修改时间排序。
-  - 新建：从 `scaffolds` 模板生成（文章 / 草稿 / 独立页面），文件名规则遵循站点的 `new_post_name`。
+  - 列表同时包含 `source/` 下的独立页面（带「页面」徽标）。
+  - 新建：从 `scaffolds` 模板生成（文章 / 草稿 / 独立页面）；文章文件名遵循站点的 `new_post_name`，独立页面生成在 `source/<标题>/index.md`。
   - 写作视图（全宽）：顶部摘要条（标题、分类、标签、日期、摘要、toc 开关）+「其他字段」按需展开并直接编辑原始 YAML；其余字段原样保留。
   - 正文用 CodeMirror 6 编辑，右侧实时预览（markdown-it + KaTeX + highlight.js，对齐 `hexo-renderer-markdown-it` 的 `breaks` / `linkify` / `typographer` 配置）。可切换分栏 / 仅源码 / 仅预览。
   - 粘贴或拖入图片即按当前图片方案保存并插入 Markdown 引用。
   - `Cmd/Ctrl+S` 保存，停止输入 2 秒自动保存；保存状态、冲突检测（文件被外部修改时提醒重新加载）。
-  - 重命名：如果 permalink 含 `:title`，会明确警告旧 URL 将失效并对比新旧链接。
+  - 重命名：如果 permalink 含 `:title`，会明确警告旧 URL 将失效并对比新旧链接；独立页面按目录重命名（`source/旧目录/index.md` → `source/新目录/index.md`）并提示页面 URL 变化。
   - 删除：移到系统回收站（或应用备份目录）。
   - 草稿：`_drafts` 中的文件可一键移动到 `_posts` 发布。
 - **配置可视化编辑**

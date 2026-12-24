@@ -40,7 +40,12 @@ function inDir(path: string, dir: string): boolean {
 }
 
 export function postTitleFromPath(path: string): string {
-  const base = path.split("/").pop() ?? path;
+  const parts = path.split("/");
+  let base = parts.pop() ?? "";
+  // A folder page (source/about/index.md) is known by its folder name.
+  if (/^index\.(md|markdown)$/i.test(base) && parts.length > 0) {
+    base = parts.pop() ?? base;
+  }
   return base.replace(/\.(md|markdown)$/i, "");
 }
 
@@ -48,6 +53,9 @@ interface Segments {
   newPosts: string[];
   updatedPosts: string[];
   deletedPosts: string[];
+  newPages: string[];
+  updatedPages: string[];
+  deletedPages: string[];
   siteConfig: boolean;
   theme: boolean;
   other: number;
@@ -58,16 +66,25 @@ function classify(files: FileChange[], paths: Paths): Segments {
     newPosts: [],
     updatedPosts: [],
     deletedPosts: [],
+    newPages: [],
+    updatedPages: [],
+    deletedPages: [],
     siteConfig: false,
     theme: false,
     other: 0,
   };
+  const isPage = (p: string) =>
+    inDir(p, paths.sourceDir) && !inDir(p, paths.posts) && !inDir(p, paths.drafts);
   for (const f of files) {
+    const kind = fileKind(f);
     if (inDir(f.path, paths.posts) || inDir(f.path, paths.drafts)) {
-      const kind = fileKind(f);
       if (kind === "deleted") s.deletedPosts.push(f.path);
       else if (kind === "new" || kind === "untracked") s.newPosts.push(f.path);
       else s.updatedPosts.push(f.path);
+    } else if (isPage(f.path)) {
+      if (kind === "deleted") s.deletedPages.push(f.path);
+      else if (kind === "new" || kind === "untracked") s.newPages.push(f.path);
+      else s.updatedPages.push(f.path);
     } else if (f.path === paths.siteConfig) {
       s.siteConfig = true;
     } else if ((paths.themeConfig && f.path === paths.themeConfig) || inDir(f.path, paths.themeDir)) {
@@ -100,6 +117,9 @@ export function suggestCommitMessage(
     if (s.newPosts.length) parts.push(`新增文章：${joinTitles(s.newPosts, 3, lang, more)}`);
     if (s.updatedPosts.length) parts.push(`更新文章：${joinTitles(s.updatedPosts, 3, lang, more)}`);
     if (s.deletedPosts.length) parts.push(`删除文章：${joinTitles(s.deletedPosts, 3, lang, more)}`);
+    if (s.newPages.length) parts.push(`新增页面：${joinTitles(s.newPages, 3, lang, more)}`);
+    if (s.updatedPages.length) parts.push(`更新页面：${joinTitles(s.updatedPages, 3, lang, more)}`);
+    if (s.deletedPages.length) parts.push(`删除页面：${joinTitles(s.deletedPages, 3, lang, more)}`);
     if (s.siteConfig) parts.push("更新站点配置");
     if (s.theme) parts.push("更新主题配置");
     if (s.other) parts.push(s.other === 1 ? "更新其他文件" : `更新其他 ${s.other} 个文件`);
@@ -109,6 +129,9 @@ export function suggestCommitMessage(
   if (s.newPosts.length) parts.push(`Add post: ${joinTitles(s.newPosts, 3, lang, more)}`);
   if (s.updatedPosts.length) parts.push(`Update post: ${joinTitles(s.updatedPosts, 3, lang, more)}`);
   if (s.deletedPosts.length) parts.push(`Delete post: ${joinTitles(s.deletedPosts, 3, lang, more)}`);
+  if (s.newPages.length) parts.push(`Add page: ${joinTitles(s.newPages, 3, lang, more)}`);
+  if (s.updatedPages.length) parts.push(`Update page: ${joinTitles(s.updatedPages, 3, lang, more)}`);
+  if (s.deletedPages.length) parts.push(`Delete page: ${joinTitles(s.deletedPages, 3, lang, more)}`);
   if (s.siteConfig) parts.push("Update site config");
   if (s.theme) parts.push("Update theme config");
   if (s.other) parts.push(s.other === 1 ? "Update other file" : `Update ${s.other} other files`);

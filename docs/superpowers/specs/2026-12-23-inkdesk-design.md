@@ -77,6 +77,11 @@ engine.Engine 接口 ── hexo（v1） / hugo（规划） / jekyll（规划）
 
 `image.Save(data, filename, Target, now)`：本地模式保存到 `<source>/<localDir>/YYYY/MM/<清洗后的文件名>`（重名加 `-1/-2`，扩展名按内容嗅探），URL 为 `/<localDir>/YYYY/MM/name`；HTTP 模式 POST multipart（字段名、额外 header 可配），从 JSON 用点路径（如 `data.url`）取 URL。设置页的 `TestUpload` 用 1×1 PNG 验证连通性。
 
+### 6.5 文章、草稿与独立页面
+
+- `PostService` 把三类 Markdown 统一成同一种「文章」：`_posts` 下的文章、`_drafts` 下的草稿（`draft: true`）、以及 `source/` 下不属于 `_posts`/`_drafts`/`_`/`.` 目录的独立页面（`page: true`，例如 `source/about/index.md` 与 `source/guestbook.md`）。列表按三类合并返回，路径校验 `checkPostPath` 只放行这三类路径。
+- 独立页面 URL 不走 permalink：`<目录>/index.md` → `/目录/`，`<name>.md` → `/name.html`（Hexo 的默认行为）；因此重命名「目录页面」时改的是它所在的目录（`source/旧目录/index.md` → `source/新目录/index.md`），删除时一并移除空的旧目录，回收站中的文件名用目录名而非 `index.md`。真实博客的 4 个页面 URL 与 `public/` 输出全部吻合。
+
 ### 7. 服务层行为约定
 
 - 所有路径入参 `cleanRel`：拒绝绝对路径、`..`、控制字符、盘符样式；文章只允许 `posts/` 与 `drafts/` 前缀。

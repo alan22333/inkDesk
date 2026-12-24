@@ -336,7 +336,13 @@ func (h *Hexo) DeployCommand(root string) (runner.Cmd, error) {
 }
 
 // PostURL returns the path the post is published at, relative to the site
-// root and starting with "/", e.g. "/2025/12/28/hello/".
+// root and starting with "/", e.g. "/2025/12/28/hello/". Pages (Markdown files
+// under source/ outside _posts and _drafts) live at their source path instead.
 func (h *Hexo) PostURL(root string, relPath string, ref engine.PostRef) (string, error) {
-	return postURL(readSiteConfig(root), filepath.ToSlash(relPath), ref.Title, ref.Date, ref.Categories)
+	c := readSiteConfig(root)
+	p := filepath.ToSlash(relPath)
+	if rest, ok := pagePathOf(c, p); ok {
+		return pageURL(c, rest), nil
+	}
+	return postURL(c, p, ref.Title, ref.Date, ref.Categories)
 }

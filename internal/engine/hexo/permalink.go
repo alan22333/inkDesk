@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"path"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -223,4 +224,58 @@ func newPostPathRule(rule, slug string, date time.Time, defaults map[string]any)
 		v, ok := meta[name]
 		return v, ok
 	})
+}
+
+// pagePathOf reports whether relPath is a page: a Markdown file under the
+// source directory that is not in _posts, _drafts or another underscore or
+// dot directory. It returns the path below the source directory.
+func pagePathOf(c siteConfig, relPath string) (string, bool) {
+	src := strings.TrimSuffix(filepath.ToSlash(c.SourceDir), "/")
+	if src == "" {
+		src = "source"
+	}
+	rest, ok := strings.CutPrefix(relPath, src+"/")
+	if !ok {
+		return "", false
+	}
+	top := rest
+	if i := strings.Index(rest, "/"); i >= 0 {
+		top = rest[:i]
+	}
+	if strings.HasPrefix(top, "_") || strings.HasPrefix(top, ".") {
+		return "", false
+	}
+	base := path.Base(rest)
+	if strings.HasPrefix(base, "_") || strings.HasPrefix(base, ".") {
+		return "", false
+	}
+	lower := strings.ToLower(rest)
+	if !strings.HasSuffix(lower, ".md") && !strings.HasSuffix(lower, ".markdown") {
+		return "", false
+	}
+	return rest, true
+}
+
+// pageURL turns a page path below the source directory into its public URL:
+// "about/index.md" -> "/about/", "about.md" -> "/about.html".
+func pageURL(c siteConfig, rest string) string {
+	lower := strings.ToLower(rest)
+	var rel string
+	switch {
+	case lower == "index.md" || lower == "index.markdown":
+		rel = "/"
+	case strings.HasSuffix(lower, "/index.md"):
+		rel = "/" + rest[:len(rest)-len("index.md")]
+	case strings.HasSuffix(lower, "/index.markdown"):
+		rel = "/" + rest[:len(rest)-len("index.markdown")]
+	case strings.HasSuffix(lower, ".markdown"):
+		rel = "/" + rest[:len(rest)-len(".markdown")] + ".html"
+	default:
+		rel = "/" + rest[:len(rest)-len(".md")] + ".html"
+	}
+	root := siteRoot(c)
+	if root == "/" {
+		return rel
+	}
+	return strings.TrimSuffix(root, "/") + rel
 }
