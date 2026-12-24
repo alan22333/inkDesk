@@ -1,13 +1,15 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Events } from "@wailsio/runtime";
 import * as AppService from "../bindings/github.com/alan22333/inkdesk/internal/service/appservice";
 import { bootstrap, openSitePath } from "./actions";
 import { flushAll } from "./lib/closeGuard";
 import { applyPlatform } from "./lib/platform";
 import { Sidebar } from "./components/Sidebar";
+import { CommandPalette } from "./components/CommandPalette";
 import { ShortcutsDialog } from "./components/ShortcutsDialog";
 import { Toasts } from "./components/Toasts";
 import ConfigPage from "./pages/ConfigPage";
+import AnalyticsPage from "./pages/AnalyticsPage";
 import DeployPage from "./pages/DeployPage";
 import EditorPage from "./pages/EditorPage";
 import PostsPage from "./pages/PostsPage";
@@ -25,9 +27,26 @@ export default function App() {
   const view = useApp((s) => s.view);
   const helpOpen = useApp((s) => s.helpOpen);
   const setHelpOpen = useApp((s) => s.setHelpOpen);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
   useEffect(() => {
     void bootstrap();
+  }, []);
+
+  // Cmd/Ctrl+K toggles the command palette from anywhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((open) => {
+          if (open) return false;
+          if (document.querySelector('[role="dialog"]')) return false;
+          return true;
+        });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   // "?" opens the keyboard shortcut reference when not typing.
@@ -98,6 +117,9 @@ export default function App() {
       case "deploy":
         page = <DeployPage />;
         break;
+      case "analytics":
+        page = <AnalyticsPage />;
+        break;
       case "settings":
         page = <SettingsPage />;
         break;
@@ -115,6 +137,7 @@ export default function App() {
   return (
     <>
       {screen}
+      {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
       {helpOpen && <ShortcutsDialog onClose={() => setHelpOpen(false)} />}
       <Toasts />
     </>

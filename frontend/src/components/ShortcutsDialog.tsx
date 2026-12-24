@@ -18,12 +18,13 @@ const GROUPS: { title: string; items: { keys: string[]; label: string }[] }[] = 
       { keys: ["⌘/Ctrl", "S"], label: "shortcuts.save" },
       { keys: ["⌘/Ctrl", "B"], label: "shortcuts.bold" },
       { keys: ["⌘/Ctrl", "I"], label: "shortcuts.italic" },
-      { keys: ["⌘/Ctrl", "K"], label: "shortcuts.link" },
+      { keys: ["⌘/Ctrl", "Shift", "K"], label: "shortcuts.link" },
     ],
   },
   {
     title: "shortcuts.groupGeneral",
     items: [
+      { keys: ["⌘/Ctrl", "K"], label: "shortcuts.palette" },
       { keys: ["Esc"], label: "shortcuts.close" },
       { keys: ["?"], label: "shortcuts.help" },
     ],

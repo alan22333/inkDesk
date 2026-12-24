@@ -8,8 +8,10 @@ import {
   Italic,
   Link,
   List,
+  ListChecks,
   ListOrdered,
   Quote,
+  Sparkles,
   SquareCode,
   Table,
   type LucideIcon,
@@ -121,9 +123,17 @@ const GROUPS: { action: MarkdownAction; icon: LucideIcon; key: string }[][] = [
 export function EditorToolbar({
   getView,
   onImageLibrary,
+  onTable,
+  onLint,
+  onFormat,
+  lintCount = 0,
 }: {
   getView: () => EditorView | null;
   onImageLibrary: () => void;
+  onTable: () => void;
+  onLint: () => void;
+  onFormat: () => void;
+  lintCount?: number;
 }) {
   const { t } = useTranslation();
   const run = (action: MarkdownAction) => {
@@ -145,7 +155,7 @@ export function EditorToolbar({
               title={t(key)}
               aria-label={t(key)}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => run(action)}
+              onClick={() => (action === "table" ? onTable() : run(action))}
             >
               <Icon size={15} strokeWidth={1.9} />
             </button>
@@ -162,6 +172,30 @@ export function EditorToolbar({
         onClick={onImageLibrary}
       >
         <ImageIcon size={15} strokeWidth={1.9} />
+      </button>
+      <span className="mx-1 h-4 w-px bg-line" />
+      <button
+        type="button"
+        className={`${btn} relative`}
+        title={t("editor.toolbar.lint", { n: lintCount })}
+        aria-label={t("editor.toolbar.lint", { n: lintCount })}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={onLint}
+      >
+        <ListChecks size={15} strokeWidth={1.9} />
+        {lintCount > 0 && (
+          <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-warn" />
+        )}
+      </button>
+      <button
+        type="button"
+        className={btn}
+        title={t("editor.toolbar.format")}
+        aria-label={t("editor.toolbar.format")}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={onFormat}
+      >
+        <Sparkles size={15} strokeWidth={1.9} />
       </button>
     </div>
   );

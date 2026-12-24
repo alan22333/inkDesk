@@ -24,6 +24,7 @@ import type {
 } from "../../bindings/github.com/alan22333/inkdesk/internal/service/models";
 import type { Branch, CommitDetail, Patch } from "../../bindings/github.com/alan22333/inkdesk/internal/git/models";
 import { showError } from "../actions";
+import { ConflictDialog } from "../components/ConflictDialog";
 import { ErrorBox } from "../components/ErrorBox";
 import { Modal } from "../components/Modal";
 import {
@@ -111,6 +112,8 @@ export default function DeployPage() {
   const [openCommit, setOpenCommit] = useState<string | null>(null);
   const [commitDetails, setCommitDetails] = useState<Record<string, DetailState>>({});
   const [busySeconds, setBusySeconds] = useState(0);
+  const [conflictOpen, setConflictOpen] = useState(false);
+  const [syncWarn, setSyncWarn] = useState<string | null>(null);
 
   useEffect(() => {
     if (!busy) {
@@ -302,6 +305,29 @@ export default function DeployPage() {
     }
   };
 
+  const doSync = async () => {
+    if (busy) return;
+    setBusy("sync");
+    setActionErr(null);
+    setNotice(null);
+    setSyncWarn(null);
+    try {
+      const res = await DeployService.Sync();
+      applyStatus(res.status);
+      if (res.pulled) {
+        setNotice({ text: t("deploy.syncedPulled") });
+      } else if (res.diverged) {
+        setSyncWarn(t("deploy.syncDiverged", { ahead: res.ahead, behind: res.behind }));
+      } else {
+        setNotice({ text: t("deploy.syncedClean") });
+      }
+    } catch (e) {
+      setActionErr(errorInfo(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const openBranches = async () => {
     setBranchesOpen(true);
     setBranches(null);
@@ -387,6 +413,11 @@ export default function DeployPage() {
     return (
       <>
         {actionErr && <ErrorBox info={actionErr} className="mb-4" />}
+        {syncWarn && (
+          <div className="mb-4 rounded-xl border border-warn/40 bg-warn-soft px-4 py-3 text-[12.5px] text-warn">
+            {syncWarn}
+          </div>
+        )}
         {notice && (
           <div className="mb-4 rounded-xl border border-ok/40 bg-ok-soft px-4 py-3 text-[13px]">
             <div className="flex items-center gap-2 font-medium text-ok">
@@ -449,6 +480,13 @@ export default function DeployPage() {
             <div className="font-medium">{t("deploy.conflictTitle")}</div>
             <div className="mt-1 text-muted">{t("deploy.conflictBody")}</div>
             <div className="mt-2 flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={`${btnPrimary} text-[12px]`}
+                onClick={() => setConflictOpen(true)}
+              >
+                {t("conflict.openResolver")}
+              </button>
               <button
                 type="button"
                 className={`${btn} border-danger/40 text-[12px]`}
@@ -781,6 +819,20 @@ export default function DeployPage() {
           <button
             type="button"
             className={btn}
+            title={t("deploy.syncHint")}
+            onClick={() => void doSync()}
+            disabled={busy !== null || !status?.isRepo || status.detached || status.unborn}
+          >
+            {busy === "sync" ? (
+              <LoaderCircle size={14} className="animate-spin" />
+            ) : (
+              <RefreshCw size={14} />
+            )}
+            {busy === "sync" ? t("deploy.syncing") : t("deploy.sync")}
+          </button>
+          <button
+            type="button"
+            className={btn}
             title={t("deploy.fetchHint")}
             onClick={() => void doFetch()}
             disabled={busy !== null || !status?.isRepo}
@@ -834,6 +886,16 @@ export default function DeployPage() {
       </header>
 
       <div className="min-h-0 flex-1 overflow-auto px-6 pb-6">{renderContent()}</div>
+      {conflictOpen && (
+        <ConflictDialog
+          paths={files.filter((f) => fileKind(f) === "conflict").map((f) => f.path)}
+          onClose={() => setConflictOpen(false)}
+          onResolved={(st) => {
+            applyStatus(st);
+            void load();
+          }}
+        />
+      )}
       {branchesOpen && (
         <Modal title={t("deploy.branchesTitle")} onClose={() => setBranchesOpen(false)} width={520}>
           <p className="text-[12px] leading-relaxed text-muted">{t("deploy.branchesDesc")}</p>

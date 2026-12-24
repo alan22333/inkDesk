@@ -107,6 +107,7 @@ func main() {
 		},
 	})
 
+	service.StartClipServer(core)
 	core.SetEmitter(func(name string, data any) {
 		app.Event.Emit(name, data)
 	})

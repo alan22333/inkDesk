@@ -12,6 +12,8 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirro
 import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
 import { markdown } from "@codemirror/lang-markdown";
 import { yaml } from "@codemirror/lang-yaml";
+import { autocompletion, type CompletionContext } from "@codemirror/autocomplete";
+import i18n from "../i18n";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { tags as t } from "@lezer/highlight";
 
@@ -44,6 +46,51 @@ const inkHighlight = HighlightStyle.define([
   { tag: [t.meta, t.punctuation, t.contentSeparator], color: "var(--muted)" },
   { tag: [t.processingInstruction, t.content], color: "var(--ink)" },
 ]);
+
+function slashCompletions(context: CompletionContext) {
+  const line = context.state.doc.lineAt(context.pos);
+  const before = line.text.slice(0, context.pos - line.from);
+  const match = /^\s*\/([^\s]*)$/.exec(before);
+  if (!match) return null;
+  const from = context.pos - match[1].length - 1;
+  const insert = (text: string, offset = text.length) => (view: EditorView, _c: unknown, f: number, t: number) => {
+    view.dispatch({
+      changes: { from: f, to: t, insert: text },
+      selection: { anchor: f + offset },
+    });
+  };
+  return {
+    from,
+    validFor: /^[^\s]*$/,
+    options: [
+      { label: i18n.t("slash.h2"), apply: insert("## ") },
+      { label: i18n.t("slash.h3"), apply: insert("### ") },
+      {
+        label: i18n.t("slash.task"),
+        apply: insert("- [ ] "),
+      },
+      { label: i18n.t("slash.quote"), apply: insert("> ") },
+      { label: i18n.t("slash.ul"), apply: insert("- ") },
+      { label: i18n.t("slash.ol"), apply: insert("1. ") },
+      {
+        label: i18n.t("slash.codeblock"),
+        apply: insert("```\n\n```", 4),
+      },
+      {
+        label: i18n.t("slash.table"),
+        apply: insert("| 列 1 | 列 2 |\n| --- | --- |\n| 内容 | 内容 |"),
+      },
+      {
+        label: i18n.t("slash.image"),
+        apply: insert("![alt](url)", 2),
+      },
+      {
+        label: i18n.t("slash.divider"),
+        apply: insert("\n---\n"),
+      },
+    ],
+  };
+}
 
 interface CodeEditorProps {
   /** Initial document. Remount the component (key) to load a different document. */
@@ -78,6 +125,7 @@ export function CodeEditor({
     if (!host) return;
     const extensions = [
       lang === "markdown" ? markdown() : yaml(),
+      ...(lang === "markdown" ? [autocompletion({ override: [slashCompletions] })] : []),
       history(),
       drawSelection(),
       dropCursor(),

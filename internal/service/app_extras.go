@@ -309,3 +309,30 @@ func (s *AppService) LatestRelease() (ReleaseInfo, error) {
 	info.Newer = compareVersions(info.Version, info.Current) > 0
 	return info, nil
 }
+
+// BackupContent returns the text of one backup file so the UI can preview
+// it before restoring.
+func (s *AppService) BackupContent(backupPath string) (string, error) {
+	site, err := s.core.open()
+	if err != nil {
+		return "", err
+	}
+	root := filepath.Join(s.core.st.BackupDir(), siteBackupID(site.root))
+	clean := filepath.Clean(backupPath)
+	relOS, err := filepath.Rel(root, clean)
+	if err != nil || relOS == "." || strings.HasPrefix(relOS, ".."+string(filepath.Separator)) {
+		return "", errf("backup.invalid", "", "备份文件不在当前站点的备份目录内")
+	}
+	top := strings.SplitN(filepath.ToSlash(relOS), "/", 2)[0]
+	if top == "trash" || top == "conflicts" {
+		return "", errf("backup.invalid", "", "只能预览常规文件备份")
+	}
+	data, err := os.ReadFile(clean)
+	if err != nil {
+		return "", errf("backup.read", "", "无法读取备份：%v", err)
+	}
+	if len(data) > 4<<20 {
+		data = data[:4<<20]
+	}
+	return string(data), nil
+}

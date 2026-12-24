@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/alan22333/inkdesk/internal/runner"
 )
@@ -116,4 +117,69 @@ func (r *Repo) CommitDetail(ctx context.Context, rev string) (CommitDetail, erro
 		truncated = true
 	}
 	return CommitDetail{Commit: commits[0], Files: files, Patch: patch, Truncated: truncated}, nil
+}
+
+// CommitActivity counts commits per local calendar day since the given time.
+func (r *Repo) CommitActivity(ctx context.Context, since time.Time) (map[string]int, error) {
+	out := map[string]int{}
+	born, err := r.hasHead(ctx)
+	if err != nil || !born {
+		return out, err
+	}
+	res, err := r.git(ctx, runner.Cmd{}, "log", "--since="+since.Format(time.RFC3339), "--date=short", "--pretty=format:%ad")
+	if err != nil {
+		return nil, wrap("log", res, err)
+	}
+	for _, line := range strings.Split(res.Stdout, "\n") {
+		line = strings.TrimSpace(line)
+		if line != "" {
+			out[line]++
+		}
+	}
+	return out, nil
+}
+
+// ConflictFile holds the three stages of a conflicted file. Ours and Theirs
+// are empty when that side deleted the file.
+type ConflictFile struct {
+	Path   string `json:"path"`
+	Base   string `json:"base"`
+	Ours   string `json:"ours"`
+	Theirs string `json:"theirs"`
+}
+
+// ConflictContent reads the base/ours/theirs stages of a conflicted file.
+func (r *Repo) ConflictContent(ctx context.Context, rel string) (ConflictFile, error) {
+	clean, err := r.rel(rel)
+	if err != nil {
+		return ConflictFile{}, err
+	}
+	readStage := func(stage int) (string, error) {
+		res, err := r.git(ctx, runner.Cmd{}, "show", fmt.Sprintf(":%d:%s", stage, clean))
+		if err != nil {
+			lower := strings.ToLower(outputOf(res))
+			if strings.Contains(lower, "does not exist") || strings.Contains(lower, "exists on disk, but not in") ||
+				strings.Contains(lower, "missing") || strings.Contains(lower, "fatal: path") || strings.Contains(lower, "unknown revision") {
+				return "", nil
+			}
+			return "", wrap("show", res, err)
+		}
+		if len(res.Stdout) > diffCap {
+			res.Stdout = res.Stdout[:diffCap]
+		}
+		return res.Stdout, nil
+	}
+	base, err := readStage(1)
+	if err != nil {
+		return ConflictFile{}, err
+	}
+	ours, err := readStage(2)
+	if err != nil {
+		return ConflictFile{}, err
+	}
+	theirs, err := readStage(3)
+	if err != nil {
+		return ConflictFile{}, err
+	}
+	return ConflictFile{Path: clean, Base: base, Ours: ours, Theirs: theirs}, nil
 }

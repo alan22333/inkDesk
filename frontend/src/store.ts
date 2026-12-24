@@ -2,12 +2,14 @@ import { create } from "zustand";
 import type { SiteInfo } from "../bindings/github.com/alan22333/inkdesk/internal/service/models";
 import type { Settings } from "../bindings/github.com/alan22333/inkdesk/internal/settings/models";
 
-export type View = "posts" | "siteConfig" | "themeConfig" | "preview" | "deploy" | "settings";
+export type View = "posts" | "siteConfig" | "themeConfig" | "preview" | "deploy" | "analytics" | "settings";
 
 export interface ToastAction {
   label: string;
   run: () => void | Promise<void>;
 }
+
+export type ActionRequest = "new" | "import" | "taxonomy" | null;
 
 export interface EditorTab {
   path: string;
@@ -32,6 +34,7 @@ interface AppState {
   /** Posts opened in the writing view's tab strip. */
   tabs: EditorTab[];
   helpOpen: boolean;
+  actionRequest: ActionRequest;
   toasts: Toast[];
 
   setBooted(v: boolean): void;
@@ -43,6 +46,8 @@ interface AppState {
   closeTab(path: string): void;
   setTabTitle(path: string, title: string): void;
   setHelpOpen(open: boolean): void;
+  requestAction(action: ActionRequest): void;
+  consumeAction(): void;
   closePost(): void;
   toast(kind: Toast["kind"], text: string, hint?: string, action?: ToastAction): void;
   dismiss(id: number): void;
@@ -59,6 +64,7 @@ export const useApp = create<AppState>((set, get) => ({
   editing: null,
   tabs: [],
   helpOpen: false,
+  actionRequest: null,
   toasts: [],
 
   setBooted: (v) => set({ booted: v }),
@@ -86,6 +92,8 @@ export const useApp = create<AppState>((set, get) => ({
       tabs: s.tabs.map((t) => (t.path === path ? { ...t, title } : t)),
     })),
   setHelpOpen: (open) => set({ helpOpen: open }),
+  requestAction: (actionRequest) => set({ actionRequest }),
+  consumeAction: () => set({ actionRequest: null }),
   closePost: () => set({ editing: null }),
 
   toast: (kind, text, hint, action) => {

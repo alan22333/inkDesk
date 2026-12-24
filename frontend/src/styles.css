@@ -477,3 +477,44 @@ input[type="radio"] {
   margin-top: 1.6em;
   padding-top: 0.6em;
 }
+
+/* ---------- Editable images ---------- */
+
+.md-body .md-image-wrap {
+  display: inline-block;
+  max-width: 100%;
+  resize: horizontal;
+  overflow: hidden;
+  line-height: 0;
+  vertical-align: bottom;
+  border-radius: 6px;
+  outline: 1px solid transparent;
+  transition: outline-color 0.15s;
+}
+.md-body .md-image-wrap:hover {
+  outline-color: var(--line);
+}
+.md-body .md-image-wrap img {
+  display: block;
+  cursor: pointer;
+}
+.md-body .md-figure {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 1em auto;
+  padding: 6px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  line-height: normal;
+}
+.md-body .md-figure img {
+  border-radius: 4px;
+}
+.md-body .md-figure figcaption {
+  margin-top: 6px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}

@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "InkDesk Clip",
+  "version": "1.0.0",
+  "description": "把当前网页剪藏为 Markdown 草稿并保存到本机 InkDesk。",
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": ["http://127.0.0.1:4777/*"],
+  "background": { "service_worker": "background.js" },
+  "action": {
+    "default_title": "剪藏到 InkDesk",
+    "default_icon": {
+      "16": "icon16.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    }
+  }
+}

@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import {
+  ChartColumn,
   FileText,
   FolderOpen,
   GitBranch,
@@ -20,6 +21,7 @@ const NAV: { view: View; icon: LucideIcon; key: string }[] = [
   { view: "themeConfig", icon: Palette, key: "nav.themeConfig" },
   { view: "preview", icon: MonitorPlay, key: "nav.preview" },
   { view: "deploy", icon: GitBranch, key: "nav.deploy" },
+  { view: "analytics", icon: ChartColumn, key: "nav.analytics" },
   { view: "settings", icon: Settings, key: "nav.settings" },
 ];
 

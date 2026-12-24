@@ -41,18 +41,34 @@ function makeCodeButton(label: string, onClick: (btn: HTMLButtonElement) => void
   return btn;
 }
 
+export interface PreviewImageInfo {
+  src: string;
+  previewSrc: string;
+  alt: string;
+  caption: string;
+  width: number | null;
+}
+
 export function MarkdownPreview({
   source,
   postPath,
   className,
+  onEditImage,
+  onResizeImage,
 }: {
   source: string;
   postPath?: string;
   className?: string;
+  onEditImage?: (info: PreviewImageInfo) => void;
+  onResizeImage?: (src: string, width: number) => void;
 }) {
   const { t, i18n } = useTranslation();
   const html = useMemo(() => renderMarkdown(source), [source]);
   const ref = useRef<HTMLDivElement>(null);
+  const editRef = useRef(onEditImage);
+  editRef.current = onEditImage;
+  const resizeRef = useRef(onResizeImage);
+  resizeRef.current = onResizeImage;
 
   useEffect(() => {
     const root = ref.current;
@@ -150,8 +166,98 @@ export function MarkdownPreview({
       }
     }
 
+    // Make images editable (click) and resizable (drag handle via CSS resize).
+    const cleanups: (() => void)[] = [];
+    for (const img of Array.from(root.querySelectorAll("img"))) {
+      if (img.dataset.enhanced) continue;
+      img.dataset.enhanced = "1";
+      const originalSrc = img.getAttribute("src") ?? "";
+      const alt = img.getAttribute("alt") ?? "";
+      const caption = img.getAttribute("title") ?? img.dataset.caption ?? "";
+      const widthAttr = img.getAttribute("width");
+      const parsedWidth = widthAttr && Number(widthAttr) > 0 ? Number(widthAttr) : null;
+      img.dataset.originalSrc = originalSrc;
+      img.dataset.caption = caption;
+      if (caption) img.removeAttribute("title");
+      img.classList.add("md-editable-image");
+
+      const click = (e: MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        editRef.current?.({
+          src: originalSrc,
+          previewSrc: img.currentSrc || img.src,
+          alt,
+          caption,
+          width: parsedWidth ?? (Number(img.dataset.userWidth) || null),
+        });
+      };
+      img.addEventListener("click", click);
+      cleanups.push(() => img.removeEventListener("click", click));
+
+      let wrapper: HTMLElement;
+      if (caption) {
+        const figure = document.createElement("figure");
+        figure.className = "md-figure md-image-wrap";
+        const cap = document.createElement("figcaption");
+        cap.textContent = caption;
+        img.replaceWith(figure);
+        figure.appendChild(img);
+        figure.appendChild(cap);
+        wrapper = figure;
+      } else {
+        const span = document.createElement("span");
+        span.className = "md-image-wrap";
+        img.replaceWith(span);
+        span.appendChild(img);
+        wrapper = span;
+      }
+      if (parsedWidth) wrapper.style.width = `${parsedWidth}px`;
+      img.style.maxWidth = "100%";
+
+      let base = 0;
+      let ready = false;
+      let timer = 0;
+      let observer: ResizeObserver | null = null;
+      let lastWindowWidth = window.innerWidth;
+      const startObserve = () => {
+        if (!wrapper.isConnected) return;
+        const rect = wrapper.getBoundingClientRect();
+        if (rect.width > 0 && !parsedWidth) {
+          wrapper.style.width = `${Math.round(rect.width)}px`;
+          img.style.width = "100%";
+          img.style.height = "auto";
+        }
+        observer = new ResizeObserver((entries) => {
+          const w = Math.round(entries[0].contentRect.width);
+          if (!ready || window.innerWidth !== lastWindowWidth) {
+            lastWindowWidth = window.innerWidth;
+            base = w;
+            ready = true;
+            return;
+          }
+          if (Math.abs(w - base) < 4) return;
+          window.clearTimeout(timer);
+          timer = window.setTimeout(() => {
+            base = w;
+            img.dataset.userWidth = String(w);
+            resizeRef.current?.(originalSrc, w);
+          }, 350);
+        });
+        observer.observe(wrapper);
+      };
+      const init = () => requestAnimationFrame(startObserve);
+      if (img.complete) init();
+      else img.addEventListener("load", init, { once: true });
+      cleanups.push(() => {
+        observer?.disconnect();
+        window.clearTimeout(timer);
+      });
+    }
+
     return () => {
       cancelled = true;
+      for (const fn of cleanups) fn();
     };
   }, [html, postPath, t, i18n.language]);
 

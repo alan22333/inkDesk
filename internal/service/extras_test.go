@@ -233,3 +233,139 @@ func TestSaveImageForPostAssetFolder(t *testing.T) {
 		t.Errorf("ReadImageFrom asset = %v", err)
 	}
 }
+
+func TestAnalytics(t *testing.T) {
+	a, _ := newTestApp(t)
+	an, err := a.posts.Analytics()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if an.TotalPosts != 2 || an.TotalDrafts != 1 || an.TotalPages != 0 {
+		t.Errorf("counts = posts %d drafts %d pages %d", an.TotalPosts, an.TotalDrafts, an.TotalPages)
+	}
+	if an.TotalWords == 0 || len(an.Monthly) != 12 || an.TopTags == nil || an.TopCategories == nil {
+		t.Errorf("analytics = %+v", an)
+	}
+	if an.TotalTags < 1 || an.TotalCategories < 1 {
+		t.Errorf("taxonomy totals = %d/%d", an.TotalTags, an.TotalCategories)
+	}
+}
+
+func TestImportMarkdownFolder(t *testing.T) {
+	a, _ := newTestApp(t)
+	src := t.TempDir()
+	mustWrite(t, src, "Vault/Note.md", "See [[Other]] and ![[pic.png|A pic]].\n")
+	mustWrite(t, src, "Vault/.obsidian/workspace.json", "{}")
+	res, err := a.posts.ImportMarkdown(src, "draft")
+	if err != nil || res.Imported != 1 {
+		t.Fatalf("Import = %+v, %v", res, err)
+	}
+	d, err := a.posts.Get("source/_drafts/Note.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Title != "Note" || !strings.Contains(d.Body, "[Other](Other.md)") || !strings.Contains(d.Body, "![A pic](pic.png)") {
+		t.Errorf("imported = title %q body %q", d.Title, d.Body)
+	}
+}
+
+func TestClipTextAndHTML(t *testing.T) {
+	a, _ := newTestApp(t)
+	d, err := a.posts.ClipText("# Clipboard title\n\nSome **text** from clipboard.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(d.Path, "source/_drafts/") || d.Title != "Clipboard title" || !strings.Contains(d.Body, "Some **text**") {
+		t.Errorf("ClipText = %+v", d)
+	}
+	page := `<html><head><title>Page Title</title></head><body><nav>menu</nav><article><h1>Article</h1><p>Hello <b>world</b>.</p></article></body></html>`
+	d2, err := a.posts.ClipHTML("https://example.com/post", "", page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d2.Title != "Page Title" || !strings.Contains(d2.Body, "Hello **world**") {
+		t.Errorf("ClipHTML = title %q body %q", d2.Title, d2.Body)
+	}
+	foundSource := false
+	for _, e := range d2.Extra {
+		if e.Key == "source" && strings.Contains(e.Raw, "https://example.com/post") {
+			foundSource = true
+		}
+	}
+	if !foundSource {
+		t.Errorf("source extra missing: %+v", d2.Extra)
+	}
+	if _, err := a.posts.ClipText("   "); err == nil {
+		t.Error("empty clipboard accepted")
+	}
+	if _, err := a.posts.ClipURL("ftp://example.com"); err == nil {
+		t.Error("non-http URL accepted")
+	}
+}
+
+func TestBackupContentAndSyncConflict(t *testing.T) {
+	a, root := newTestApp(t)
+	d, _ := a.posts.Get("source/_posts/hello.md")
+	if _, err := a.posts.Save(SavePostRequest{Path: d.Path, ContentHash: d.ContentHash, Title: "Changed", Body: "\nchanged\n"}); err != nil {
+		t.Fatal(err)
+	}
+	entries, _ := a.app.BackupEntries()
+	var backupPath string
+	for _, e := range entries {
+		if e.RelPath == "source/_posts/hello.md" {
+			backupPath = e.Path
+		}
+	}
+	if backupPath == "" {
+		t.Fatal("no backup entry")
+	}
+	content, err := a.app.BackupContent(backupPath)
+	if err != nil || !strings.Contains(content, "title: Hello") {
+		t.Errorf("BackupContent = %q, %v", content, err)
+	}
+	if _, err := a.app.BackupContent("/etc/passwd"); err == nil {
+		t.Error("BackupContent accepted outside path")
+	}
+
+	// Build a repo with a remote and test Sync diagnosis (fast-forward and divergence).
+	remote := filepath.Join(t.TempDir(), "origin.git")
+	gitRun(t, t.TempDir(), "init", "--bare", "-b", "main", remote)
+	gitRun(t, root, "init", "-b", "main")
+	gitRun(t, root, "config", "user.name", "Test")
+	gitRun(t, root, "config", "user.email", "test@example.com")
+	mustWrite(t, root, ".gitignore", "node_modules/\npublic/\n")
+	gitRun(t, root, "add", "-A")
+	gitRun(t, root, "commit", "-m", "init")
+	gitRun(t, root, "remote", "add", "origin", remote)
+	gitRun(t, root, "push", "-u", "origin", "main")
+	other := filepath.Join(t.TempDir(), "other")
+	gitRun(t, t.TempDir(), "clone", remote, other)
+	gitRun(t, other, "config", "user.name", "Other")
+	gitRun(t, other, "config", "user.email", "other@example.com")
+	mustWrite(t, other, "remote.md", "remote\n")
+	gitRun(t, other, "add", "remote.md")
+	gitRun(t, other, "commit", "-m", "remote change")
+	gitRun(t, other, "push", "origin", "main")
+	sr, err := a.deploy.Sync()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !sr.Fetched || !sr.Pulled || sr.Diverged || sr.Behind != 0 {
+		t.Errorf("Sync = %+v", sr)
+	}
+	// Divergence: local commit + another remote commit.
+	mustWrite(t, root, "local.md", "local\n")
+	gitRun(t, root, "add", "local.md")
+	gitRun(t, root, "commit", "-m", "local change")
+	mustWrite(t, other, "remote2.md", "remote2\n")
+	gitRun(t, other, "add", "remote2.md")
+	gitRun(t, other, "commit", "-m", "remote change 2")
+	gitRun(t, other, "push", "origin", "main")
+	sr2, err := a.deploy.Sync()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !sr2.Diverged || sr2.Pulled {
+		t.Errorf("diverged Sync = %+v", sr2)
+	}
+}

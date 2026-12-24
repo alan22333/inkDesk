@@ -43,14 +43,20 @@ import { CodeEditor } from "../components/CodeEditor";
 import { EditorToolbar, applyMarkdownAction } from "../components/EditorToolbar";
 import { ErrorBox } from "../components/ErrorBox";
 import { HistoryDialog } from "../components/HistoryDialog";
+import { ImageEditDialog, type ImageEditValue } from "../components/ImageEditDialog";
 import { ImageInsertDialog } from "../components/ImageInsertDialog";
 import { ImageLibraryDialog } from "../components/ImageLibraryDialog";
-import { MarkdownPreview } from "../components/MarkdownPreview";
+import { LintDialog } from "../components/LintDialog";
+import { TableDialog } from "../components/TableDialog";
+import { MarkdownPreview, type PreviewImageInfo } from "../components/MarkdownPreview";
 import { SummaryBar } from "../components/SummaryBar";
 import { errorInfo, localizeError, type ErrorInfo } from "../lib/errors";
 import { registerFlush } from "../lib/closeGuard";
 import { fieldsOf, isDirty, type PostFields } from "../lib/frontmatter";
+import { formatImageMarkdown, findImageMarkdown } from "../lib/markdownImages";
+import { formatMarkdown, lintMarkdown, type LintIssue } from "../lib/lint";
 import { prepareImageFile, type PreparedImage } from "../lib/images";
+import { findTableAround, serializeTable } from "../lib/table";
 import { countWords, readingMinutes } from "../lib/words";
 import { btn, btnGhost, iconBtn } from "../lib/ui";
 import { useApp } from "../store";
@@ -90,6 +96,14 @@ export default function EditorPage({ path }: { path: string }) {
   const [imageQueue, setImageQueue] = useState<PreparedImage[]>([]);
   const [imageBusy, setImageBusy] = useState(false);
   const [imageLibOpen, setImageLibOpen] = useState(false);
+  const [tableState, setTableState] = useState<{
+    rows: string[][];
+    startLine: number; // 0-based, -1 means insert at cursor
+    endLine: number;
+  } | null>(null);
+  const [imageEdit, setImageEdit] = useState<ImageEditValue | null>(null);
+  const [lintIssues, setLintIssues] = useState<LintIssue[] | null>(null);
+  const previewPaneRef = useRef<HTMLDivElement | null>(null);
 
   const viewRef = useRef<EditorView | null>(null);
   const draftRef = useRef<PostFields | null>(draft);
@@ -412,7 +426,169 @@ export default function EditorPage({ path }: { path: string }) {
     [queueImages]
   );
 
+  const openTable = useCallback(() => {
+    const view = viewRef.current;
+    if (!view) {
+      setTableState({ rows: [["", "", ""], ["", "", ""]], startLine: -1, endLine: -1 });
+      return;
+    }
+    const pos = view.state.selection.main.head;
+    const lineNo = view.state.doc.lineAt(pos).number;
+    const lines = view.state.doc.toString().split("\n");
+    const found = findTableAround(lines, lineNo - 1);
+    if (found) {
+      setTableState({ rows: found.rows, startLine: found.startLine, endLine: found.endLine });
+    } else {
+      setTableState({ rows: [["", "", ""], ["", "", ""]], startLine: -1, endLine: -1 });
+    }
+  }, []);
+
+  const confirmTable = useCallback(
+    (rows: string[][]) => {
+      const state = tableState;
+      setTableState(null);
+      const view = viewRef.current;
+      if (!view || !state) return;
+      const md = serializeTable(rows);
+      if (state.startLine >= 0) {
+        const from = view.state.doc.line(state.startLine + 1).from;
+        const to = view.state.doc.line(state.endLine + 1).to;
+        view.dispatch({
+          changes: { from, to, insert: md },
+          selection: { anchor: from + md.length },
+        });
+      } else {
+        const sel = view.state.selection.main;
+        const insert = "\n" + md + "\n";
+        view.dispatch({
+          changes: { from: sel.from, to: sel.to, insert },
+          selection: { anchor: sel.from + insert.length },
+        });
+      }
+      view.focus();
+    },
+    [tableState]
+  );
+
+  const dispatchBody = useCallback(
+    (next: string) => {
+      const view = viewRef.current;
+      if (view) {
+        view.dispatch({
+          changes: { from: 0, to: view.state.doc.length, insert: next },
+        });
+        view.focus();
+      } else {
+        update({ body: next });
+      }
+    },
+    [update]
+  );
+
+  const editImageFromPreview = useCallback((info: PreviewImageInfo) => {
+    setImageEdit({
+      src: info.src,
+      previewSrc: info.previewSrc,
+      alt: info.alt,
+      caption: info.caption,
+      width: info.width,
+    });
+  }, []);
+
+  const resizeImageFromPreview = useCallback(
+    (src: string, width: number) => {
+      const body = viewRef.current?.state.doc.toString() ?? draftRef.current?.body ?? "";
+      const found = findImageMarkdown(body, src);
+      if (!found) return;
+      const next =
+        body.slice(0, found.start) +
+        formatImageMarkdown(found.alt, found.src, found.caption, width) +
+        body.slice(found.end);
+      dispatchBody(next);
+    },
+    [dispatchBody]
+  );
+
+  const saveImageEdit = useCallback(
+    (alt: string, caption: string, width: number | null) => {
+      const current = imageEdit;
+      setImageEdit(null);
+      if (!current) return;
+      const body = viewRef.current?.state.doc.toString() ?? draftRef.current?.body ?? "";
+      const found = findImageMarkdown(body, current.src);
+      if (!found) return;
+      const next =
+        body.slice(0, found.start) +
+        formatImageMarkdown(alt, found.src, caption, width) +
+        body.slice(found.end);
+      dispatchBody(next);
+    },
+    [imageEdit, dispatchBody]
+  );
+
+  const openLint = useCallback(() => {
+    const body = viewRef.current?.state.doc.toString() ?? draftRef.current?.body ?? "";
+    setLintIssues(lintMarkdown(body));
+  }, []);
+
+  const jumpToLine = useCallback((line: number) => {
+    const view = viewRef.current;
+    if (view) {
+      const l = view.state.doc.line(Math.min(view.state.doc.lines, Math.max(1, line)));
+      view.dispatch({ selection: { anchor: l.from }, scrollIntoView: true });
+      view.focus();
+    }
+    setLintIssues(null);
+  }, []);
+
+  const formatBody = useCallback(() => {
+    const body = viewRef.current?.state.doc.toString() ?? draftRef.current?.body ?? "";
+    const next = formatMarkdown(body);
+    if (next === body) {
+      toast("info", t("editor.formatClean"));
+      return;
+    }
+    dispatchBody(next);
+    toast("info", t("editor.formatted"));
+  }, [dispatchBody, toast, t]);
+
+  const lintCount = useMemo(
+    () => lintMarkdown(draft?.body ?? "").length,
+    [draft?.body]
+  );
+
   const deferredBody = useDeferredValue(draft?.body ?? "");
+
+  // Keep editor and preview scroll positions roughly in sync in split mode.
+  useEffect(() => {
+    if (mode !== "split") return;
+    const editor = viewRef.current?.scrollDOM;
+    const preview = previewPaneRef.current;
+    if (!editor || !preview) return;
+    let lock: string | null = null;
+    let raf = 0;
+    const sync = (from: HTMLElement, to: HTMLElement, key: string) => {
+      if (lock && lock !== key) return;
+      lock = key;
+      const fromMax = from.scrollHeight - from.clientHeight;
+      const ratio = fromMax > 0 ? from.scrollTop / fromMax : 0;
+      const toMax = to.scrollHeight - to.clientHeight;
+      to.scrollTop = ratio * toMax;
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        lock = null;
+      });
+    };
+    const onEditor = () => sync(editor, preview, "editor");
+    const onPreview = () => sync(preview, editor, "preview");
+    editor.addEventListener("scroll", onEditor, { passive: true });
+    preview.addEventListener("scroll", onPreview, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      editor.removeEventListener("scroll", onEditor);
+      preview.removeEventListener("scroll", onPreview);
+    };
+  }, [mode, rev, path]);
 
   const stats = useMemo(() => {
     const words = countWords(draft?.body ?? "");
@@ -441,13 +617,13 @@ export default function EditorPage({ path }: { path: string }) {
       const view = viewRef.current;
       if (!view) return;
       const key = e.key.toLowerCase();
-      if (key === "b") {
+      if (key === "b" && !e.shiftKey) {
         e.preventDefault();
         applyMarkdownAction(view, "bold");
-      } else if (key === "i") {
+      } else if (key === "i" && !e.shiftKey) {
         e.preventDefault();
         applyMarkdownAction(view, "italic");
-      } else if (key === "k") {
+      } else if (key === "k" && e.shiftKey) {
         e.preventDefault();
         applyMarkdownAction(view, "link");
       }
@@ -733,6 +909,10 @@ export default function EditorPage({ path }: { path: string }) {
               <EditorToolbar
                 getView={() => viewRef.current}
                 onImageLibrary={() => setImageLibOpen(true)}
+                onTable={openTable}
+                onLint={openLint}
+                onFormat={formatBody}
+                lintCount={lintCount}
               />
             </div>
             <CodeEditor
@@ -750,14 +930,38 @@ export default function EditorPage({ path }: { path: string }) {
         )}
         {mode !== "source" && (
           <div
+            ref={previewPaneRef}
             className={`min-h-0 min-w-0 overflow-auto ${
               mode === "split" ? "w-1/2" : "flex-1"
             }`}
           >
-            <MarkdownPreview source={deferredBody} postPath={detail.path} />
+            <MarkdownPreview
+              source={deferredBody}
+              postPath={detail.path}
+              onEditImage={editImageFromPreview}
+              onResizeImage={resizeImageFromPreview}
+            />
           </div>
         )}
       </div>
+      {tableState && (
+        <TableDialog
+          initial={tableState.rows}
+          editing={tableState.startLine >= 0}
+          onCancel={() => setTableState(null)}
+          onConfirm={confirmTable}
+        />
+      )}
+      {imageEdit && (
+        <ImageEditDialog
+          image={imageEdit}
+          onCancel={() => setImageEdit(null)}
+          onSave={saveImageEdit}
+        />
+      )}
+      {lintIssues && (
+        <LintDialog issues={lintIssues} onJump={jumpToLine} onClose={() => setLintIssues(null)} />
+      )}
       {historyOpen && (
         <HistoryDialog
           path={path}

@@ -5,6 +5,7 @@ import {
   ExternalLink,
   FileText,
   FolderOpen,
+  Import,
   FolderTree,
   LoaderCircle,
   Pencil,
@@ -29,6 +30,7 @@ import type {
 import { showError } from "../actions";
 import { ErrorBox } from "../components/ErrorBox";
 import { Modal } from "../components/Modal";
+import { ImportDialog } from "../components/ImportDialog";
 import { TaxonomyDialog } from "../components/TaxonomyDialog";
 import { errorInfo, translateOr, type ErrorInfo } from "../lib/errors";
 import {
@@ -694,6 +696,8 @@ export default function PostsPage() {
   const site = useApp((s) => s.site);
   const openPost = useApp((s) => s.openPost);
   const toast = useApp((s) => s.toast);
+  const actionRequest = useApp((s) => s.actionRequest);
+  const consumeAction = useApp((s) => s.consumeAction);
 
   const [posts, setPosts] = useState<PostSummary[] | null>(null);
   const [err, setErr] = useState<ErrorInfo | null>(null);
@@ -710,6 +714,7 @@ export default function PostsPage() {
   const [activeIndex, setActiveIndex] = useState(-1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [taxonomyOpen, setTaxonomyOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [bulkTag, setBulkTag] = useState("");
   const [bulkBusy, setBulkBusy] = useState(false);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
@@ -731,6 +736,14 @@ export default function PostsPage() {
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  useEffect(() => {
+    if (!actionRequest) return;
+    if (actionRequest === "new") setCreating(true);
+    else if (actionRequest === "import") setImportOpen(true);
+    else if (actionRequest === "taxonomy") setTaxonomyOpen(true);
+    consumeAction();
+  }, [actionRequest, consumeAction]);
 
   useEffect(() => {
     const q = query.trim();
@@ -1005,6 +1018,14 @@ export default function PostsPage() {
           <button
             type="button"
             className={iconBtn}
+            title={t("import.title")}
+            onClick={() => setImportOpen(true)}
+          >
+            <Import size={16} />
+          </button>
+          <button
+            type="button"
+            className={iconBtn}
             title={t("taxonomy.title")}
             onClick={() => setTaxonomyOpen(true)}
           >
@@ -1270,6 +1291,18 @@ export default function PostsPage() {
             toast("info", t("rename.done", { path: d.path }));
             void reload();
           }}
+        />
+      )}
+      {importOpen && (
+        <ImportDialog
+          onClose={() => setImportOpen(false)}
+          onDone={(detail) => {
+            void reload();
+            if (detail) {
+              // keep the dialog open so the user can see the result; list refreshes behind it
+            }
+          }}
+          onOpen={(p) => openPost(p)}
         />
       )}
       {taxonomyOpen && (
