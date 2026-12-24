@@ -123,8 +123,17 @@ func TestHugoSiteFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != 1 || files[0].Schema.ID != "site" || files[0].Schema.File != "hugo.toml" || files[0].Error != "" {
+	if len(files) < 1 || files[0].Schema.ID != "site" || files[0].Schema.File != "hugo.toml" || files[0].Error != "" {
 		t.Fatalf("config list = %+v", files)
+	}
+	var themeReadOnly bool
+	for _, f := range files {
+		if f.Schema.ID == "theme" && f.Schema.ReadOnly && f.Schema.File == "themes/ananke/hugo.toml" {
+			themeReadOnly = true
+		}
+	}
+	if !themeReadOnly {
+		t.Errorf("theme read-only schema missing: %+v", files)
 	}
 	cf, err := a.config.SetValue("site", []string{"title"}, "New Title")
 	if err != nil {
@@ -296,8 +305,8 @@ func TestDocusaurusSiteFlow(t *testing.T) {
 		t.Errorf("file after publish:\n%s", raw)
 	}
 
-	// No YAML/TOML config schemas for a JS config.
-	if files, err := a.config.List(); err != nil || len(files) != 0 {
+	// The JS config is exposed read-only.
+	if files, err := a.config.List(); err != nil || len(files) != 1 || !files[0].Schema.ReadOnly {
 		t.Errorf("config list = %+v, %v", files, err)
 	}
 	// Pages are React components; creating a Markdown page is rejected.
@@ -324,5 +333,79 @@ func TestHugoContentRootNotDuplicated(t *testing.T) {
 	}
 	if len(list) != 1 || list[0].Path != "content/hello.md" || list[0].Page {
 		t.Errorf("List = %+v", list)
+	}
+}
+
+func TestVitePressAstroEleventyFlows(t *testing.T) {
+	cases := []struct {
+		id       string
+		files    map[string]string
+		postFrag string
+	}{
+		{
+			id: "vitepress",
+			files: map[string]string{
+				"package.json":                            `{"devDependencies":{"vitepress":"^1.0.0"}}`,
+				"docs/.vitepress/config.ts":               "export default {}\n",
+				"docs/posts/hello.md":                     "---\ntitle: Hello VP\n---\n\nbody\n",
+				"docs/index.md":                           "---\ntitle: Home\n---\n\nhome\n",
+				"node_modules/vitepress/bin/vitepress.js": "// cli\n",
+			},
+			postFrag: "docs/posts/",
+		},
+		{
+			id: "astro",
+			files: map[string]string{
+				"package.json":                `{"dependencies":{"astro":"^4.0.0"}}`,
+				"astro.config.mjs":            "export default { site: 'https://astro.example' };\n",
+				"src/content/blog/hello.md":   "---\ntitle: Hello Astro\n---\n\nbody\n",
+				"src/pages/about.md":          "---\ntitle: About\n---\n\nabout\n",
+				"node_modules/astro/astro.js": "// cli\n",
+			},
+			postFrag: "src/content/blog/",
+		},
+		{
+			id: "eleventy",
+			files: map[string]string{
+				"package.json":                        `{"devDependencies":{"@11ty/eleventy":"^2.0.0"}}`,
+				".eleventy.js":                        "module.exports = function () {};\n",
+				"src/posts/hello.md":                  "---\ntitle: Hello 11ty\n---\n\nbody\n",
+				"src/about.md":                        "---\ntitle: About\n---\n\nabout\n",
+				"node_modules/@11ty/eleventy/cmd.cjs": "// cli\n",
+			},
+			postFrag: "src/posts/",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.id, func(t *testing.T) {
+			root := t.TempDir()
+			for rel, content := range tc.files {
+				mustWrite(t, root, rel, content)
+			}
+			a := newAppForRoot(t, root)
+			site, err := a.app.CurrentSite()
+			if err != nil || site == nil || site.Engine != tc.id {
+				t.Fatalf("site = %+v, %v", site, err)
+			}
+			list, err := a.posts.List()
+			if err != nil || len(list) == 0 {
+				t.Fatalf("List = %+v, %v", list, err)
+			}
+			files, err := a.config.List()
+			if err != nil || len(files) != 1 || !files[0].Schema.ReadOnly {
+				t.Errorf("config List = %+v, %v", files, err)
+			}
+			created, err := a.posts.Create(CreatePostRequest{Title: "New Post", Slug: "new-one", Layout: "post"})
+			if err != nil || !strings.HasPrefix(created.Path, tc.postFrag) {
+				t.Errorf("Create = %+v, %v", created, err)
+			}
+			stored, err := a.images.SaveImage("data:image/png;base64,"+b64PNG, "pic.png")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := a.images.ReadImage(stored.URL); err != nil {
+				t.Errorf("ReadImage(%s) = %v", stored.URL, err)
+			}
+		})
 	}
 }

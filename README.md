@@ -12,7 +12,7 @@
   <a href="https://v3.wails.io/"><img src="https://img.shields.io/badge/Wails-v3.1-DF0000" alt="Wails v3"></a>
   <a href="https://react.dev"><img src="https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=161616" alt="React 18"></a>
   <a href="#跨平台"><img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="macOS, Windows, Linux"></a>
-  <a href="#-支持的博客引擎"><img src="https://img.shields.io/badge/Engines-Hexo%20%C2%B7%20Hugo%20%C2%B7%20Jekyll%20%C2%B7%20Docusaurus-b4432f" alt="Hexo, Hugo, Jekyll, Docusaurus"></a>
+  <a href="#-支持的博客引擎"><img src="https://img.shields.io/badge/Engines-7%20static%20blog%20generators-b4432f" alt="Hexo, Hugo, Jekyll, Docusaurus, VitePress, Astro, Eleventy"></a>
   <a href="https://github.com/alan22333/inkDesk/releases/latest"><img src="https://img.shields.io/badge/Release-v0.1.1-b4432f?logo=github" alt="Latest release"></a>
 </p>
 
@@ -34,7 +34,7 @@
 ## ✨ 为什么是 InkDesk
 
 - **专注一张书案，不切窗口** — 文章列表、全宽写作视图、站点/主题配置、本地预览、构建日志、Git 提交推送都在同一个桌面应用里完成。
-- **四种静态博客，一套工作流** — 原生适配 **Hexo、Hugo、Jekyll、Docusaurus**：新建文章、草稿发布、URL 预览、图片目录、构建命令都按各引擎的真实约定处理，而不是硬套 Hexo。
+- **七种静态博客，一套工作流** — 原生适配 **Hexo、Hugo、Jekyll、Docusaurus、VitePress、Astro、Eleventy**：新建文章、草稿发布、URL 预览、图片目录、构建命令都按各引擎的真实约定处理，而不是硬套 Hexo。
 - **改配置不伤注释** — 自研的 `yamlio` / `tomlio` 做节点级改写：只改你动过的那一项，注释、键顺序、缩进和其他字段尽量原样保留；不确定时还有带校验的原始 YAML / TOML 编辑器兜底。
 - **写入安全放在第一位** — 先备份、写临时文件、原子替换；删除进系统回收站并可一键撤销；历史版本可随时找回；不执行任何破坏性 Git 操作。
 - **离线、安静、不打扰** — 无账号、无遥测、无网络字体；中英文界面、浅色 / 深色 / 跟随系统外观；轻量 Go 内核 + React 前端。
@@ -76,7 +76,10 @@ open -a bin/inkdesk.app --args /path/to/your-blog
 | **Hugo** | ✅ | `hugo.toml` / `hugo.yaml` 常用字段表单；YAML（`---`）与 TOML（`+++`）Front Matter 保注释编辑；`draft: true` 草稿语义；按 `archetypes` 新建；`content/posts`（或 `content/blog`、`content/post`）；`permalinks` / `uglyURLs` URL 计算；图片存 `static/images`；`hugo server --buildDrafts` / `hugo` |
 | **Jekyll** | ✅ | `_config.yml` 表单；`_posts/YYYY-MM-DD-title.md` 与 `_drafts`；发布草稿自动补齐日期前缀；`permalink`（date / pretty / none / ordinal / weekdate / 自定义模式）URL 计算；`bundle exec jekyll` 或 `jekyll`；清理 `_site` 与 `.jekyll-cache`；图片存根目录 `images/` |
 | **Docusaurus** | ✅ | `blog/` 文章管理；`draft: true` 草稿语义；`static/images` 图片；调用本地 `node_modules/@docusaurus/core` CLI 预览与构建；清理 `build/` 与 `.docusaurus/` |
-| VitePress / Astro / VuePress | 🧭 规划中 | 按 `engine.Engine` 接口扩展，详见 [docs/adapters.md](docs/adapters.md) |
+| **VitePress** | ✅ | 识别 `.vitepress/config.*`（站点根或 `docs/`、`src/`）；文章与页面位于内容目录，默认文章目录 `posts` / `blog`；JS/TS 配置只读展示并可外部打开；图片存 `<内容>/public/`；`vitepress dev/build` |
+| **Astro** | ✅ | 识别 `astro.config.*`；文章默认来自 `src/content/blog`（或 `src/pages/blog`）；`draft: true` 草稿语义；JS/TS 配置只读展示；图片存 `public/`；`astro dev/build` |
+| **Eleventy (11ty)** | ✅ | 识别 `.eleventy.js` / `eleventy.config.*`；按 `src/posts`、`posts`、`content/posts` 等常见目录识别文章与来源；JS 配置只读展示；图片存站点根目录；`eleventy --serve` 与构建 |
+| VuePress / Gatsby | 🧭 规划中 | 按 `engine.Engine` 接口扩展，详见 [docs/adapters.md](docs/adapters.md) |
 
 > 引擎以「适配器」实现：文章读写、搜索、历史版本、预览、部署、Git 与前端界面共用同一套内核。新引擎主要只需实现 `internal/engine/engine.go` 中的接口，并可选用 Front Matter 方言、图片目录、清理器、草稿改名等可选能力接口。欢迎贡献新的适配器。
 
@@ -85,23 +88,26 @@ open -a bin/inkdesk.app --args /path/to/your-blog
 ### 写作
 
 - **文章列表**：搜索标题、摘要、标签、分类或**正文**（正文命中带「正文匹配」徽标）；按已发布 / 草稿 / 未发布筛选；按分类层级、标签筛选；按日期 / 标题 / 修改时间排序；每批 50 篇分批渲染，方向键上下选择、回车打开。
-- **实时预览**：CodeMirror 6 编辑器 + markdown-it / KaTeX / highlight.js 预览，对齐 `hexo-renderer-markdown-it` 的 `breaks` / `linkify` / `typographer` 配置；支持分栏、仅源码、仅预览；预览中的站内绝对/相对图片会直接读取站点文件（含 Hexo 文章同名资源目录）。
+- **实时预览**：CodeMirror 6 编辑器 + markdown-it / KaTeX / highlight.js 预览，支持任务列表、脚注、属性语法、Mermaid 图表、代码块复制与折叠；支持分栏、仅源码、仅预览；预览中的站内绝对/相对图片会直接读取站点文件（含 Hexo 文章同名资源目录）。
+- **快捷工具栏与快捷键**：标题、粗体/斜体、代码、引用、列表、链接、表格、图片库一键插入；`⌘/Ctrl+S` 保存、`⌘/Ctrl+N` 新建文章、`⌘/Ctrl+F` 搜索、`⌘/Ctrl+B/I/K` 格式化，按 `?` 查看完整快捷键表。
+- **多标签页与状态**：写作视图可同时打开多篇文章并在标签栏切换；顶部显示字数与预计阅读时间；新建文章时可修改 slug 与日期并实时预览最终文件路径。
 - **摘要条**：标题、分类、标签、日期、摘要、TOC 开关行内编辑；「其他字段」按需展开，其余 Front Matter 字段原样保留。
 - **自动保存**：停止输入约 1 秒保存，`Cmd/Ctrl+S` 立即保存；关闭窗口或退出应用前强制保存未落盘的修改。
 - **冲突与历史**：文件被外部修改时提供「另存为副本」或「重新加载」；历史版本弹窗可查看 Git 中历次提交内容并一键恢复（先备份当前文件，不改写 Git 历史）。
-- **草稿流转**：草稿一键发布；已发布文章可退回草稿；重命名时会对比新旧 URL 并明确警告旧链接失效；删除进回收站并可「撤销」。
-- **图片**：粘贴或拖入图片，按当前图片方案保存并插入 Markdown 引用。
+- **草稿流转与批量操作**：草稿一键发布；已发布文章可退回草稿；多选文章后批量发布/退回草稿/加标签/删除（可撤销）；标签与分类可全局重命名、合并、删除并在所有文章中同步；重命名时会对比新旧 URL 并明确警告旧链接失效；删除进回收站并可「撤销」。
+- **图片**：粘贴或拖入图片后可确认文件名与 alt 文本；超过 2MB 的截图自动压缩；内置图片库可浏览/插入本地图片并清理未被引用的图片；Hexo 开启 `post_asset_folder` 时自动存入文章资源目录。
 
 ### 配置
 
 - **可视化表单**：Hexo 站点配置 + NexT 主题配置、Hugo（`hugo.toml` / `hugo.yaml`）、Jekyll `_config.yml`；字段附带说明与原始注释，改动高亮并可单独还原。
 - **保注释改写**：`internal/yamlio`（YAML）与 `internal/tomlio`（TOML）只改目标节点，注释、顺序与格式尽量逐字节保留。
-- **原始编辑器**：按 YAML / TOML 校验语法并定位错误；Docusaurus 的 JS/TS 配置暂不编辑，会给出说明。
+- **原始编辑器**：按 YAML / TOML 校验语法并定位错误；Docusaurus / VitePress / Astro / Eleventy 的 JS/TS 配置以只读方式展示，可一键用外部编辑器打开；Hugo 主题自身配置也可只读查看。
 
 ### 本地预览与构建
 
 - 一键启动当前引擎的本地服务器（自动选空闲端口），应用内窗口或系统浏览器打开；退出应用自动停止。
 - **包含草稿**开关：Hexo `--draft`、Hugo `--buildDrafts`、Jekyll `--drafts`；运行中切换自动重启预览。
+- **依赖安装**：检测到 Node 类引擎缺少依赖时，可就地运行 `npm install` 并流式查看日志；站点问题提示条提供「安装依赖 / 复制命令 / 打开文档」按钮。
 - 构建 / 清理并构建 / 引擎自带部署命令，输出日志流式显示、支持取消；失败时给出缺依赖、端口占用、YAML 错误等提示。
 
 ### Git 部署
@@ -110,11 +116,12 @@ open -a bin/inkdesk.app --args /path/to/your-blog
 - 勾选暂存 / 取消暂存；自动生成提交信息（如「新增文章：xxx」「更新主题配置」）。
 - 提交并推送；「检查远程」刷新状态，「拉取合并」以快进（`--ff-only`）同步远程新提交；远程领先、分叉、认证失败时给出下一步提示。
 - 推送成功后给出站点与 Netlify 入口链接。
-- **只做** `add / commit / push / fetch / pull --ff-only`，**绝不**强推、重置或丢弃修改。
+- **分支与历史**：可查看本地分支并安全切换（`git switch`，有未提交冲突会被 Git 拒绝）；最近提交可展开查看文件清单与 diff，并可将单个文件恢复为某次提交的版本；存在合并冲突时给出逐步处理提示。
+- **只做** `add / commit / push / fetch / pull --ff-only / switch`，**绝不**强推、重置或丢弃修改。
 
 ### 图片方案
 
-- **本地目录（默认）**：按引擎约定存放（Hexo `source/images`、Hugo/Docusaurus `static/images`、Jekyll `images`），按 `YYYY/MM` 归档并插入 `/images/YYYY/MM/文件名`。
+- **本地目录（默认）**：按引擎约定存放（Hexo `source/images`、Hugo/Docusaurus `static/images`、Jekyll `images`、VitePress `<内容>/public/images`、Astro `public/images`、Eleventy `images`），按 `YYYY/MM` 归档并插入 `/images/YYYY/MM/文件名`。
 - **图床**：兼容 PicGo 的 HTTP 上传接口（multipart 表单），可自定义字段名、请求头与返回 JSON 的取值路径，并可在设置页测试连通性。
 
 ### 外观与语言
@@ -182,7 +189,10 @@ inkdesk/
 │   │   ├── hexo/            # Hexo 适配器（含 NexT 主题 schema）
 │   │   ├── hugo/            # Hugo 适配器（TOML/YAML 配置与 Front Matter）
 │   │   ├── jekyll/          # Jekyll 适配器
-│   │   └── docusaurus/      # Docusaurus 适配器
+│   │   ├── docusaurus/      # Docusaurus 适配器
+│   │   ├── vitepress/       # VitePress 适配器
+│   │   ├── astro/           # Astro 适配器
+│   │   └── eleventy/        # Eleventy (11ty) 适配器
 │   ├── post/                # 文章模型与 Front Matter 解析/序列化
 │   ├── yamlio/              # 保注释的 YAML 节点级读写
 │   ├── tomlio/              # 保注释的 TOML 节点级读写
@@ -194,7 +204,7 @@ inkdesk/
 │   └── service/             # 暴露给前端的服务（App/Post/Config/Preview/Deploy/Image）
 ├── frontend/
 │   ├── src/pages/           # 文章列表、写作视图、配置、预览、部署、设置
-│   ├── src/components/      # 摘要条、CodeMirror、Markdown 预览、历史版本、Toast…
+│   ├── src/components/      # 摘要条、CodeMirror、工具栏、Markdown 预览、历史版本、图片库、备份/标签弹窗、Toast…
 │   ├── src/lib/             # 纯函数（筛选排序、Front Matter 辅助、提交建议、外观）
 │   ├── src/locales/         # 中英文文案
 │   └── bindings/            # 自动生成，勿手改
@@ -204,10 +214,11 @@ inkdesk/
 
 ## ⚠️ 已知限制
 
-- 主题配置表单目前只覆盖 Hexo 的 NexT；Hugo / Jekyll 只提供站点配置表单，主题自身配置可编辑对应文件或使用原始编辑器；Docusaurus 的 JS/TS 配置暂不支持编辑。
+- 可视化表单覆盖 Hexo 站点 + NexT、Hugo 站点、Jekyll 站点；Docusaurus / VitePress / Astro / Eleventy 的 JS/TS 配置与 Hugo 主题配置以只读方式展示，需要用外部编辑器修改。
 - Hugo 的 TOML 配置表单只覆盖顶层常用字段（嵌套表与复杂结构可在原始 TOML 编辑器中修改）；TOML 类型的 archetype 会退回内置 YAML 模板。
 - Jekyll 草稿发布会把 `_drafts/标题.md` 改名为 `_posts/YYYY-MM-DD-标题.md`（日期取 Front Matter 的 `date`，缺失时用当天）；非默认 `collections` 或插件不在覆盖范围内。
 - Docusaurus 草稿在开发预览中是否显示取决于 Docusaurus 自身行为；`blog/` 之外的 `docs/` 与 React 页面不在文章列表中。
+- VitePress / Astro / Eleventy 没有固定的博客目录约定，文章目录与 permalink 是按常见结构近似识别与计算的；遇到特殊配置时可通过文章路径和设置页的引擎说明确认范围。
 - 图片的 HTTP 请求头（可能含密钥）目前明文保存在应用设置文件（仅本机），尚未接入系统钥匙串。
 - Markdown 预览未内置 `markdown-it-attrs`、脚注等扩展插件；正文渲染以 KaTeX、代码高亮和常用语法为准。
 - 拉取合并只做快进（fast-forward）：本地有未推送提交且远程也有新提交（分叉）时不会自动合并或变基，请在终端 `git pull --rebase`（或手动合并）后再推送。
@@ -226,6 +237,6 @@ inkdesk/
 
 ### English (short)
 
-**InkDesk** is an open-source desktop studio for static blogs, built with **Go + Wails v3 + React/TypeScript**. Download the latest build from [GitHub Releases](https://github.com/alan22333/inkDesk/releases/latest) (macOS arm64, Windows x64) or build from source. It brings post management, a focused Markdown writing view with live KaTeX/code preview, comment-preserving visual editing of site configs, one-click local preview/build, pluggable image storage (local folder or PicGo-compatible HTTP upload), and safe Git commit & push into a single app — for **Hexo, Hugo, Jekyll and Docusaurus** sites.
+**InkDesk** is an open-source desktop studio for static blogs, built with **Go + Wails v3 + React/TypeScript**. Download the latest build from [GitHub Releases](https://github.com/alan22333/inkDesk/releases/latest) (macOS arm64, Windows x64) or build from source. It brings post management, a focused Markdown writing view with live KaTeX/code preview, comment-preserving visual editing of site configs, one-click local preview/build, pluggable image storage (local folder or PicGo-compatible HTTP upload), and safe Git commit & push into a single app — for **Hexo, Hugo, Jekyll, Docusaurus, VitePress, Astro and Eleventy** sites.
 
 Your files never leave your computer: every write is backed up and atomic, deleted posts go to the system Trash with undo, and Git commands never force-push, reset or discard work. Light / dark / system appearance, Chinese-first UI with English as a second language, runs offline. See the sections above for build steps (`wails3 build` / `wails3 package`) and engine adapter docs (`docs/adapters.md`).

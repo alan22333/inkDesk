@@ -49,6 +49,7 @@ interface CodeEditorProps {
   /** Initial document. Remount the component (key) to load a different document. */
   doc: string;
   lang: "markdown" | "yaml";
+  readOnly?: boolean;
   onChange?: (value: string) => void;
   onReady?: (view: EditorView) => void;
   placeholder?: string;
@@ -59,6 +60,7 @@ interface CodeEditorProps {
 export function CodeEditor({
   doc,
   lang,
+  readOnly = false,
   onChange,
   onReady,
   placeholder,
@@ -82,6 +84,8 @@ export function CodeEditor({
       highlightSpecialChars(),
       highlightSelectionMatches(),
       EditorView.lineWrapping,
+      EditorState.readOnly.of(readOnly),
+      EditorView.editable.of(!readOnly),
       EditorView.contentAttributes.of({ spellcheck: "false" }),
       keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
       syntaxHighlighting(inkHighlight),
@@ -101,7 +105,7 @@ export function CodeEditor({
     };
     // `doc` is intentionally read once: parents remount with a key to swap documents.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lang]);
+  }, [lang, readOnly]);
 
   return <div ref={hostRef} className={`h-full min-h-0 overflow-hidden ${className ?? ""}`} />;
 }

@@ -1,17 +1,26 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  Copy,
+  ExternalLink,
   FileText,
+  FolderOpen,
   FolderTree,
+  LoaderCircle,
   Pencil,
   Plus,
   RefreshCw,
   Search,
+  Tags,
   Trash2,
   TriangleAlert,
+  X,
 } from "lucide-react";
+import { Browser, Clipboard } from "@wailsio/runtime";
+import * as AppService from "../../bindings/github.com/alan22333/inkdesk/internal/service/appservice";
 import * as ConfigService from "../../bindings/github.com/alan22333/inkdesk/internal/service/configservice";
 import * as PostService from "../../bindings/github.com/alan22333/inkdesk/internal/service/postservice";
+import * as PreviewService from "../../bindings/github.com/alan22333/inkdesk/internal/service/previewservice";
 import type {
   PostDetail,
   PostSummary,
@@ -20,6 +29,7 @@ import type {
 import { showError } from "../actions";
 import { ErrorBox } from "../components/ErrorBox";
 import { Modal } from "../components/Modal";
+import { TaxonomyDialog } from "../components/TaxonomyDialog";
 import { errorInfo, translateOr, type ErrorInfo } from "../lib/errors";
 import {
   allCategories,
@@ -31,10 +41,11 @@ import {
   type SortKey,
   type StatusFilter,
 } from "../lib/posts";
+import { fromInputDate, nowDate, toInputDate } from "../lib/frontmatter";
 import { badge, btn, btnDanger, btnPrimary, iconBtn, input, inputBase, select } from "../lib/ui";
 import { useApp } from "../store";
 
-const GRID = "grid-cols-[minmax(0,1fr)_132px_72px_84px_68px]";
+const GRID = "grid-cols-[20px_minmax(0,1fr)_132px_72px_84px_128px]";
 
 const PAGE_SIZE = 50;
 
@@ -55,17 +66,25 @@ function PostRow({
   index,
   active,
   bodyHit,
+  selected,
   onOpen,
   onRename,
   onDelete,
+  onToggleSelect,
+  onCopy,
+  onReveal,
 }: {
   post: PostSummary;
   index: number;
   active: boolean;
   bodyHit: boolean;
+  selected: boolean;
   onOpen: (path: string) => void;
   onRename: (post: PostSummary) => void;
   onDelete: (post: PostSummary) => void;
+  onToggleSelect: (path: string) => void;
+  onCopy: (post: PostSummary) => void;
+  onReveal: (post: PostSummary) => void;
 }) {
   const { t } = useTranslation();
   const toast = useApp((s) => s.toast);
@@ -90,6 +109,16 @@ function PostRow({
       }`}
       onClick={open}
     >
+      <input
+        type="checkbox"
+        checked={selected}
+        aria-label={post.title || post.path}
+        onClick={(e) => e.stopPropagation()}
+        onChange={() => onToggleSelect(post.path)}
+        className={`h-4 w-4 cursor-pointer transition-opacity ${
+          selected ? "opacity-100" : "opacity-60 group-hover:opacity-100"
+        }`}
+      />
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <span
@@ -155,6 +184,22 @@ function PostRow({
         <button
           type="button"
           className={iconBtn}
+          title={t("posts.copyUrl")}
+          onClick={() => onCopy(post)}
+        >
+          <Copy size={14} />
+        </button>
+        <button
+          type="button"
+          className={iconBtn}
+          title={t("posts.reveal")}
+          onClick={() => onReveal(post)}
+        >
+          <FolderOpen size={14} />
+        </button>
+        <button
+          type="button"
+          className={iconBtn}
           title={t("posts.rename")}
           onClick={() => onRename(post)}
         >
@@ -183,9 +228,47 @@ function CreateDialog({
   const { t } = useTranslation();
   const engine = useApp((s) => s.site?.engine);
   const [title, setTitle] = useState("");
+  const [slug, setSlug] = useState("");
   const [layout, setLayout] = useState("post");
+  const [date, setDate] = useState(() => nowDate());
+  const [preview, setPreview] = useState("");
+  const [previewErr, setPreviewErr] = useState<ErrorInfo | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ErrorInfo | null>(null);
+
+  useEffect(() => {
+    const value = title.trim();
+    if (!value) {
+      setPreview("");
+      setPreviewErr(null);
+      return;
+    }
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      PostService.PreviewCreate({
+        title: value,
+        slug: slug.trim() || undefined,
+        layout,
+        date,
+      })
+        .then((path) => {
+          if (alive) {
+            setPreview(path);
+            setPreviewErr(null);
+          }
+        })
+        .catch((e) => {
+          if (alive) {
+            setPreview("");
+            setPreviewErr(errorInfo(e));
+          }
+        });
+    }, 220);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [title, slug, layout, date]);
 
   const submit = async () => {
     const value = title.trim();
@@ -193,7 +276,12 @@ function CreateDialog({
     setBusy(true);
     setErr(null);
     try {
-      const d = await PostService.Create({ title: value, layout });
+      const d = await PostService.Create({
+        title: value,
+        slug: slug.trim() || undefined,
+        layout,
+        date,
+      });
       onCreated(d);
     } catch (e) {
       setErr(errorInfo(e));
@@ -203,7 +291,7 @@ function CreateDialog({
   };
 
   return (
-    <Modal title={t("create.title")} onClose={onClose}>
+    <Modal title={t("create.title")} onClose={onClose} width={520}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -224,6 +312,30 @@ function CreateDialog({
             className={input}
           />
         </label>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block">
+            <span className="mb-1 block text-[12px] text-muted">{t("create.slug")}</span>
+            <input
+              value={slug}
+              onChange={(e) => {
+                setSlug(e.target.value);
+                setErr(null);
+              }}
+              placeholder={t("create.slugPlaceholder")}
+              className={`${input} font-mono text-[12px]`}
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-[12px] text-muted">{t("create.date")}</span>
+            <input
+              type="datetime-local"
+              step={1}
+              value={toInputDate(date)}
+              onChange={(e) => setDate(e.target.value ? fromInputDate(e.target.value) : "")}
+              className={input}
+            />
+          </label>
+        </div>
         <label className="block">
           <span className="mb-1 block text-[12px] text-muted">{t("create.layout")}</span>
           <select
@@ -239,6 +351,17 @@ function CreateDialog({
           </select>
           <span className="mt-1 block text-[11px] text-faint">{t("create.layoutHint")}</span>
         </label>
+        {preview && (
+          <div className="rounded-lg border border-line bg-paper px-3 py-2 text-[11.5px]">
+            <span className="text-muted">{t("create.pathPreview")} </span>
+            <code className="break-all font-mono text-ink">{preview}</code>
+          </div>
+        )}
+        {previewErr && (
+          <div className="rounded-lg border border-warn/40 bg-warn-soft px-3 py-2 text-[12px] text-warn">
+            {previewErr.message}
+          </div>
+        )}
         {err && <ErrorBox info={err} />}
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" className={btn} onClick={onClose}>
@@ -445,6 +568,118 @@ function DeleteDialog({
   );
 }
 
+const ISSUE_COMMANDS: Record<string, string> = {
+  "node-missing": "brew install node",
+  "hexo-deps-missing": "npm install",
+  "docusaurus-deps-missing": "npm install",
+  "vitepress-deps-missing": "npm install",
+  "astro-deps-missing": "npm install",
+  "eleventy-deps-missing": "npm install",
+  "hugo-missing": "brew install hugo",
+  "jekyll-missing": "gem install jekyll bundler",
+  "git-not-repo": "git init",
+};
+
+const ISSUE_DOCS: Record<string, string> = {
+  "node-missing": "https://nodejs.org/en/download",
+  "hexo-deps-missing": "https://hexo.io/docs/",
+  "docusaurus-deps-missing": "https://docusaurus.io/docs/installation",
+  "vitepress-deps-missing": "https://vitepress.dev/guide/getting-started",
+  "astro-deps-missing": "https://docs.astro.build/en/install-and-setup/",
+  "eleventy-deps-missing": "https://www.11ty.dev/docs/getting-started/",
+  "hugo-missing": "https://gohugo.io/installation/",
+  "jekyll-missing": "https://jekyllrb.com/docs/installation/",
+  "git-not-repo": "https://git-scm.com/downloads",
+};
+
+function IssuesBanner({ issues, onInstalled }: { issues: string[]; onInstalled: () => void }) {
+  const { t } = useTranslation();
+  const toast = useApp((s) => s.toast);
+  const [installing, setInstalling] = useState(false);
+  if (issues.length === 0) return null;
+
+  const copy = async (command: string) => {
+    try {
+      await Clipboard.SetText(command);
+      toast("info", t("common.copied", { text: command }));
+    } catch (e) {
+      showError(e);
+    }
+  };
+
+  const install = async () => {
+    if (installing) return;
+    setInstalling(true);
+    try {
+      const res = await PreviewService.InstallDeps();
+      if (res.ok) {
+        toast("info", t("issues.installOk"));
+      } else {
+        toast("error", t("issues.installFailed"), res.hint || res.output);
+      }
+      await onInstalled();
+    } catch (e) {
+      showError(e);
+    } finally {
+      setInstalling(false);
+    }
+  };
+
+  return (
+    <div className="mx-6 mb-3 space-y-2 rounded-lg border border-warn/40 bg-warn-soft px-3 py-2 text-[12px] text-warn">
+      {issues.map((code) => {
+        const cmd = ISSUE_COMMANDS[code];
+        const docs = ISSUE_DOCS[code];
+        const deps = code.endsWith("-deps-missing") && !code.startsWith("jekyll");
+        return (
+          <div key={code} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <div className="flex min-w-0 flex-1 items-start gap-2">
+              <TriangleAlert size={14} className="mt-0.5 shrink-0" />
+              <span>{translateOr(t, `issue.${code}`, code)}</span>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {deps && (
+                <button
+                  type="button"
+                  className="rounded-md border border-warn/40 bg-raised px-2 py-1 text-[11.5px] font-medium text-ink transition-colors hover:bg-hover disabled:opacity-50"
+                  disabled={installing}
+                  onClick={() => void install()}
+                >
+                  {installing ? (
+                    <LoaderCircle size={12} className="mr-1 inline animate-spin" />
+                  ) : null}
+                  {t("issues.installDeps")}
+                </button>
+              )}
+              {cmd && (
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 rounded-md border border-warn/40 bg-raised px-2 py-1 text-[11.5px] text-ink transition-colors hover:bg-hover"
+                  onClick={() => void copy(cmd)}
+                  title={cmd}
+                >
+                  <Copy size={11} />
+                  {t("issues.copyCmd")}
+                </button>
+              )}
+              {docs && (
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11.5px] text-warn transition-colors hover:bg-warn/10"
+                  onClick={() => void Browser.OpenURL(docs)}
+                >
+                  <ExternalLink size={11} />
+                  {t("issues.docs")}
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function pageURLFromPath(p: string): string {
   const parts = p.split("/");
   const base = parts[parts.length - 1] ?? "";
@@ -473,12 +708,21 @@ export default function PostsPage() {
   const [bodyMatches, setBodyMatches] = useState<Set<string>>(new Set());
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [taxonomyOpen, setTaxonomyOpen] = useState(false);
+  const [bulkTag, setBulkTag] = useState("");
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const allRef = useRef<HTMLInputElement>(null);
 
   const reload = useCallback(async () => {
     try {
-      const list = await PostService.List();
+      const list = (await PostService.List()) ?? [];
       setPosts(list);
       setErr(null);
+      const paths = new Set(list.map((p) => p.path));
+      setSelected((prev) => new Set([...prev].filter((p) => paths.has(p))));
     } catch (e) {
       setErr(errorInfo(e));
     }
@@ -532,8 +776,20 @@ export default function PostsPage() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (creating || renaming || deleting) return;
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (creating || renaming || deleting || confirmBulkDelete) return;
+      if (e.metaKey || e.ctrlKey) {
+        if (e.altKey) return;
+        const key = e.key.toLowerCase();
+        if (key === "n") {
+          e.preventDefault();
+          setCreating(true);
+        } else if (key === "f") {
+          e.preventDefault();
+          searchRef.current?.focus();
+          searchRef.current?.select();
+        }
+        return;
+      }
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) return;
@@ -560,13 +816,153 @@ export default function PostsPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [creating, renaming, deleting, filtered, activeIndex, visibleCount, openPost, toast, t]);
+  }, [creating, renaming, deleting, confirmBulkDelete, filtered, activeIndex, visibleCount, openPost, toast, t]);
 
   const clearFilters = () => {
     setQuery("");
     setStatus("all");
     setCategory("");
     setTag("");
+  };
+
+  const allFilteredSelected = filtered.length > 0 && filtered.every((p) => selected.has(p.path));
+  useEffect(() => {
+    if (allRef.current) {
+      allRef.current.indeterminate = selected.size > 0 && !allFilteredSelected;
+    }
+  }, [selected, allFilteredSelected]);
+
+  const toggleSelect = useCallback((path: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  }, []);
+
+  const toggleAll = () => {
+    if (allFilteredSelected) setSelected(new Set());
+    else setSelected(new Set(filtered.map((p) => p.path)));
+  };
+
+  const selectedPosts = useMemo(
+    () => (posts ?? []).filter((p) => selected.has(p.path)),
+    [posts, selected]
+  );
+  const selectedDrafts = selectedPosts.filter((p) => p.draft);
+  const selectedPublished = selectedPosts.filter(
+    (p) => !p.draft && !p.page && !!site?.paths?.drafts
+  );
+
+  const copyURL = useCallback(
+    async (post: PostSummary) => {
+      if (!post.url) {
+        toast("info", t("posts.noUrl"));
+        return;
+      }
+      const base = (site?.siteUrl ?? "").replace(/\/$/, "");
+      const full = base ? base + post.url : post.url;
+      try {
+        await Clipboard.SetText(full);
+        toast("info", t("common.copied", { text: full }));
+      } catch (e) {
+        showError(e);
+      }
+    },
+    [site?.siteUrl, toast, t]
+  );
+
+  const reveal = useCallback(
+    (post: PostSummary) => {
+      void AppService.RevealPath(post.path).catch(showError);
+    },
+    []
+  );
+
+  const bulkRun = async (fn: () => Promise<number>, message: string) => {
+    if (bulkBusy) return;
+    setBulkBusy(true);
+    try {
+      const n = await fn();
+      toast("info", t(message, { n }));
+      await reload();
+      setSelected(new Set());
+    } catch (e) {
+      showError(e);
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const publishSelected = () =>
+    bulkRun(async () => {
+      let n = 0;
+      for (const p of selectedDrafts) {
+        await PostService.Publish(p.path);
+        n++;
+      }
+      return n;
+    }, "posts.bulkPublished");
+
+  const unpublishSelected = () =>
+    bulkRun(async () => {
+      let n = 0;
+      for (const p of selectedPublished) {
+        await PostService.Unpublish(p.path);
+        n++;
+      }
+      return n;
+    }, "posts.bulkUnpublished");
+
+  const addTagSelected = () => {
+    const tag = bulkTag.trim();
+    if (!tag || selected.size === 0) return;
+    void bulkRun(async () => {
+      const n = await PostService.AddTagToPosts([...selected], tag);
+      setBulkTag("");
+      return n;
+    }, "posts.bulkTagged");
+  };
+
+  const deleteSelected = async () => {
+    if (bulkBusy) return;
+    setBulkBusy(true);
+    setConfirmBulkDelete(false);
+    try {
+      const trashed: { trash: string; path: string }[] = [];
+      for (const p of selectedPosts) {
+        const trash = await PostService.Delete(p.path);
+        trashed.push({ trash, path: p.path });
+      }
+      setSelected(new Set());
+      toast(
+        "info",
+        t("posts.bulkDeleted", { n: trashed.length }),
+        undefined,
+        trashed.length > 0
+          ? {
+              label: t("common.undo"),
+              run: async () => {
+                try {
+                  for (const item of trashed) {
+                    await PostService.Restore(item.trash, item.path);
+                  }
+                  toast("info", t("posts.bulkRestored", { n: trashed.length }));
+                  await reload();
+                } catch (e) {
+                  showError(e);
+                }
+              },
+            }
+          : undefined
+      );
+      await reload();
+    } catch (e) {
+      showError(e);
+    } finally {
+      setBulkBusy(false);
+    }
   };
 
   const issues = site?.issues ?? [];
@@ -589,12 +985,31 @@ export default function PostsPage() {
               className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint"
             />
             <input
+              ref={searchRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("posts.searchPlaceholder")}
-              className={`${inputBase} w-[220px] pl-8`}
+              className={`${inputBase} w-[220px] pl-8 pr-7`}
             />
+            {query && (
+              <button
+                type="button"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-faint transition-colors hover:text-ink"
+                onClick={() => setQuery("")}
+                aria-label={t("posts.clearFilters")}
+              >
+                <X size={13} />
+              </button>
+            )}
           </div>
+          <button
+            type="button"
+            className={iconBtn}
+            title={t("taxonomy.title")}
+            onClick={() => setTaxonomyOpen(true)}
+          >
+            <Tags size={16} />
+          </button>
           <button
             type="button"
             className={iconBtn}
@@ -610,16 +1025,18 @@ export default function PostsPage() {
         </div>
       </header>
 
-      {issues.length > 0 && (
-        <div className="mx-6 mb-3 flex items-start gap-2 rounded-lg border border-warn/40 bg-warn-soft px-3 py-2 text-[12px] text-warn">
-          <TriangleAlert size={14} className="mt-0.5 shrink-0" />
-          <div className="space-y-0.5">
-            {issues.map((code) => (
-              <div key={code}>{translateOr(t, `issue.${code}`, code)}</div>
-            ))}
-          </div>
-        </div>
-      )}
+      <IssuesBanner
+        issues={issues}
+        onInstalled={async () => {
+          try {
+            const info = await AppService.CurrentSite();
+            if (info) useApp.getState().setSite(info);
+          } catch {
+            // refreshed on next open
+          }
+          void reload();
+        }}
+      />
 
       <div className="flex flex-wrap items-center gap-2 px-6 pb-3">
         <div className="flex items-center gap-0.5 rounded-lg border border-line bg-raised p-0.5">
@@ -671,9 +1088,81 @@ export default function PostsPage() {
         </select>
       </div>
 
+      {selected.size > 0 && (
+        <div className="mx-6 mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-accent/30 bg-accent-soft/40 px-3 py-2 text-[12px]">
+          <span className="font-medium text-accent">
+            {t("posts.selected", { n: selected.size })}
+          </span>
+          {selectedDrafts.length > 0 && (
+            <button
+              type="button"
+              className={`${btn} px-2 py-1 text-[12px]`}
+              disabled={bulkBusy}
+              onClick={() => void publishSelected()}
+            >
+              {t("editor.publishDraft")}
+            </button>
+          )}
+          {selectedPublished.length > 0 && (
+            <button
+              type="button"
+              className={`${btn} px-2 py-1 text-[12px]`}
+              disabled={bulkBusy}
+              onClick={() => void unpublishSelected()}
+            >
+              {t("editor.unpublish")}
+            </button>
+          )}
+          <div className="flex items-center gap-1">
+            <input
+              value={bulkTag}
+              onChange={(e) => setBulkTag(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") addTagSelected();
+              }}
+              placeholder={t("posts.bulkTagPlaceholder")}
+              className={`${inputBase} w-[140px] py-1 text-[12px]`}
+            />
+            <button
+              type="button"
+              className={`${btn} px-2 py-1 text-[12px]`}
+              disabled={bulkBusy || !bulkTag.trim()}
+              onClick={addTagSelected}
+            >
+              {t("posts.bulkTag")}
+            </button>
+          </div>
+          <button
+            type="button"
+            className={`${btn} border-danger/40 px-2 py-1 text-[12px] text-danger`}
+            disabled={bulkBusy}
+            onClick={() => setConfirmBulkDelete(true)}
+          >
+            <Trash2 size={13} />
+            {t("posts.bulkDelete")}
+          </button>
+          <button
+            type="button"
+            className={`${btn} ml-auto px-2 py-1 text-[12px]`}
+            onClick={() => setSelected(new Set())}
+          >
+            {t("posts.clearSelection")}
+          </button>
+        </div>
+      )}
+
       <div
         className={`grid ${GRID} shrink-0 items-center gap-4 border-y border-line bg-raised/60 px-6 py-1.5 text-[11px] text-faint`}
       >
+        <input
+          ref={allRef}
+          type="checkbox"
+          checked={allFilteredSelected}
+          onChange={toggleAll}
+          disabled={filtered.length === 0}
+          aria-label={t("posts.selectAll")}
+          className="h-4 w-4 cursor-pointer"
+        />
         <span>{t("posts.colTitle")}</span>
         <span>{t("posts.colDate")}</span>
         <span>{t("posts.colWords")}</span>
@@ -724,9 +1213,13 @@ export default function PostsPage() {
                 index={i}
                 active={i === activeIndex}
                 bodyHit={bodyMatches.has(p.path)}
+                selected={selected.has(p.path)}
                 onOpen={openPost}
                 onRename={setRenaming}
                 onDelete={setDeleting}
+                onToggleSelect={toggleSelect}
+                onCopy={(post) => void copyURL(post)}
+                onReveal={reveal}
               />
             ))}
             {visible.length < filtered.length && (
@@ -778,6 +1271,36 @@ export default function PostsPage() {
             void reload();
           }}
         />
+      )}
+      {taxonomyOpen && (
+        <TaxonomyDialog
+          posts={posts ?? []}
+          onClose={() => setTaxonomyOpen(false)}
+          onChanged={async () => {
+            await reload();
+          }}
+        />
+      )}
+      {confirmBulkDelete && (
+        <Modal title={t("posts.bulkDeleteTitle")} onClose={() => setConfirmBulkDelete(false)}>
+          <p className="text-[13px] leading-relaxed">
+            {t("posts.bulkDeleteConfirm", { n: selectedPosts.length })}
+          </p>
+          <p className="mt-2 text-[12px] text-muted">{t("delete.recoverable")}</p>
+          <div className="mt-4 flex justify-end gap-2">
+            <button type="button" className={btn} onClick={() => setConfirmBulkDelete(false)}>
+              {t("common.cancel")}
+            </button>
+            <button
+              type="button"
+              className={btnDanger}
+              disabled={bulkBusy}
+              onClick={() => void deleteSelected()}
+            >
+              {bulkBusy ? t("delete.deleting") : t("delete.submit")}
+            </button>
+          </div>
+        </Modal>
       )}
       {deleting && (
         <DeleteDialog

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { FileCode2, LoaderCircle, Plus, RefreshCw, RotateCcw, TriangleAlert, X } from "lucide-react";
+import { ExternalLink, FileCode2, FolderOpen, LoaderCircle, Plus, RefreshCw, RotateCcw, TriangleAlert, X } from "lucide-react";
 import { showError } from "../actions";
+import * as AppService from "../../bindings/github.com/alan22333/inkdesk/internal/service/appservice";
 import { CodeEditor } from "../components/CodeEditor";
 import { ErrorBox } from "../components/ErrorBox";
 import * as ConfigService from "../../bindings/github.com/alan22333/inkdesk/internal/service/configservice";
@@ -524,6 +525,38 @@ export default function ConfigPage({ schemaId }: { schemaId: "site" | "theme" })
       );
     }
 
+    if (file.schema.readOnly) {
+      return (
+        <div className="flex min-h-0 flex-1 flex-col px-6 pb-5">
+          <div className="mb-3 flex items-start gap-2 rounded-lg border border-line bg-raised px-3 py-2 text-[12px] leading-relaxed text-muted">
+            <TriangleAlert size={14} className="mt-0.5 shrink-0 text-faint" />
+            <span className="flex-1">{t("config.readOnlyBody")}</span>
+          </div>
+          <div className="min-h-0 flex-1 overflow-hidden rounded-xl border border-line bg-raised">
+            <CodeEditor doc={file.raw} lang="yaml" readOnly className="h-full" />
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className={btn}
+              onClick={() => void AppService.OpenExternalFile(file.schema.file).catch(showError)}
+            >
+              <ExternalLink size={14} />
+              {t("config.openExternal")}
+            </button>
+            <button
+              type="button"
+              className={btn}
+              onClick={() => void AppService.RevealPath(file.schema.file).catch(showError)}
+            >
+              <FolderOpen size={14} />
+              {t("config.revealFile")}
+            </button>
+          </div>
+        </div>
+      );
+    }
+
     if (tab === "raw") {
       return (
         <div className="flex min-h-0 flex-1 flex-col px-6 pb-5">
@@ -623,22 +656,33 @@ export default function ConfigPage({ schemaId }: { schemaId: "site" | "theme" })
           <span className="truncate font-mono text-[12px] text-faint">{file.schema.file}</span>
         )}
         <div className="ml-auto flex items-center gap-2">
-          <div className="flex items-center gap-0.5 rounded-lg border border-line bg-raised p-0.5">
-            <button type="button" className={tabBtn(tab === "form")} onClick={() => setTab("form")}>
-              {t("config.tabForm")}
-            </button>
+          {file?.schema.readOnly ? (
             <button
               type="button"
-              className={tabBtn(tab === "raw")}
-              onClick={showRaw}
-              disabled={!file}
+              className={btn}
+              onClick={() => void AppService.OpenExternalFile(file.schema.file).catch(showError)}
             >
-              {t(isToml ? "config.tabRawToml" : "config.tabRaw")}
-              {rawDirty && tab !== "raw" && (
-                <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-warn align-middle" />
-              )}
+              <ExternalLink size={14} />
+              {t("config.openExternal")}
             </button>
-          </div>
+          ) : (
+            <div className="flex items-center gap-0.5 rounded-lg border border-line bg-raised p-0.5">
+              <button type="button" className={tabBtn(tab === "form")} onClick={() => setTab("form")}>
+                {t("config.tabForm")}
+              </button>
+              <button
+                type="button"
+                className={tabBtn(tab === "raw")}
+                onClick={showRaw}
+                disabled={!file}
+              >
+                {t(isToml ? "config.tabRawToml" : "config.tabRaw")}
+                {rawDirty && tab !== "raw" && (
+                  <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-warn align-middle" />
+                )}
+              </button>
+            </div>
+          )}
           <button
             type="button"
             className={iconBtn}

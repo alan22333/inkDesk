@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Events } from "@wailsio/runtime";
+import { Clipboard, Events } from "@wailsio/runtime";
 import {
   CircleCheck,
+  Copy,
+  Download,
   ExternalLink,
   Hammer,
   LoaderCircle,
@@ -31,13 +33,14 @@ interface LogLine {
   text: string;
 }
 
-type JobKind = "build" | "clean" | "deploy";
+type JobKind = "build" | "clean" | "deploy" | "install";
 
 const MAX_LOGS = 1500;
 
 export default function PreviewPage() {
   const { t } = useTranslation();
   const engine = useApp((s) => s.site?.engine);
+  const toast = useApp((s) => s.toast);
   const [info, setInfo] = useState<PreviewInfo | null>(null);
   const [logs, setLogs] = useState<LogLine[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -155,6 +158,7 @@ export default function PreviewPage() {
     try {
       let res: JobResult;
       if (kind === "deploy") res = await PreviewService.Deploy();
+      else if (kind === "install") res = await PreviewService.InstallDeps();
       else res = await PreviewService.Build(kind === "clean");
       setResult({ kind, res });
     } catch (e) {
@@ -174,7 +178,9 @@ export default function PreviewPage() {
   };
 
   const running = !!info?.running;
-  const jobBusy = busy === "build" || busy === "clean" || busy === "deploy";
+  const jobBusy =
+    busy === "build" || busy === "clean" || busy === "deploy" || busy === "install";
+  const nodeEngine = ["hexo", "docusaurus", "vitepress", "astro", "eleventy"].includes(engine ?? "");
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -205,7 +211,31 @@ export default function PreviewPage() {
             </div>
             <p className="mb-3 min-h-[36px] text-[12px] leading-relaxed text-muted">
               {running && info?.url ? (
-                <span className="select-text font-mono text-[12px] text-ink">{info.url}</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <a
+                    href={info.url}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      void PreviewService.OpenPreviewInBrowser().catch(showError);
+                    }}
+                    className="select-text font-mono text-[12px] text-accent hover:underline"
+                  >
+                    {info.url}
+                  </a>
+                  <button
+                    type="button"
+                    className={iconBtn}
+                    title={t("posts.copyUrl")}
+                    onClick={() => {
+                      if (!info.url) return;
+                      void Clipboard.SetText(info.url)
+                        .then(() => toast("info", t("common.copied", { text: info.url })))
+                        .catch(showError);
+                    }}
+                  >
+                    <Copy size={13} />
+                  </button>
+                </span>
               ) : (
                 t("preview.localDesc")
               )}
@@ -316,6 +346,22 @@ export default function PreviewPage() {
                 )}
                 {t("preview.cleanGenerate")}
               </button>
+              {nodeEngine && (
+                <button
+                  type="button"
+                  className={btn}
+                  title={t("preview.installDepsHint")}
+                  onClick={() => void runJob("install")}
+                  disabled={busy !== null}
+                >
+                  {busy === "install" ? (
+                    <LoaderCircle size={15} className="animate-spin" />
+                  ) : (
+                    <Download size={14} />
+                  )}
+                  {t("preview.installDeps")}
+                </button>
+              )}
               {engine === "hexo" && (
                 <button
                   type="button"

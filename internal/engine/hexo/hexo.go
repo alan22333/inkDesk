@@ -169,6 +169,9 @@ func (h *Hexo) NewPost(root string, req engine.NewPostRequest) (engine.NewPostRe
 		layout = strings.ToLower(c.DefaultLayout)
 	}
 	slug := slugize(title, c.FilenameCase)
+	if custom := strings.TrimSpace(req.Slug); custom != "" {
+		slug = slugize(custom, c.FilenameCase)
+	}
 	ext := trimExt("x" + extOf(c.NewPostName)) // ".md"
 	if ext == "" || ext == "x" {
 		ext = ".md"

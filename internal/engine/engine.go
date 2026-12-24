@@ -44,12 +44,15 @@ type FieldGroup struct {
 	Fields []Field `json:"fields"`
 }
 
-// ConfigSchema describes the editable fields of one config file.
+// ConfigSchema describes the editable fields of one config file. ReadOnly
+// schemas are shown as text only (e.g. JavaScript/TypeScript configs that
+// InkDesk cannot safely rewrite).
 type ConfigSchema struct {
-	ID     string       `json:"id"` // stable identifier: "site" or "theme"
-	Label  string       `json:"label"`
-	File   string       `json:"file"` // path relative to the site root, forward slashes
-	Groups []FieldGroup `json:"groups"`
+	ID       string       `json:"id"` // stable identifier: "site" or "theme"
+	Label    string       `json:"label"`
+	File     string       `json:"file"` // path relative to the site root, forward slashes
+	Groups   []FieldGroup `json:"groups"`
+	ReadOnly bool         `json:"readOnly,omitempty"`
 }
 
 // Paths locates the important directories and files of a site. All values
@@ -78,6 +81,7 @@ type FrontMatterField struct {
 // NewPostRequest asks the engine to prepare a new post file.
 type NewPostRequest struct {
 	Title  string
+	Slug   string    // optional explicit file slug; empty derives it from Title
 	Layout string    // "post", "draft", "page"; empty means the site default
 	Date   time.Time // zero means now
 }
@@ -184,4 +188,23 @@ func Detect(root string) (Engine, bool) {
 		}
 	}
 	return nil, false
+}
+
+// Get returns the registered engine with the given ID.
+func Get(id string) (Engine, bool) {
+	for _, e := range registry {
+		if e.ID() == id {
+			return e, true
+		}
+	}
+	return nil, false
+}
+
+// IDs lists the registered engine IDs in detection order.
+func IDs() []string {
+	out := make([]string, len(registry))
+	for i, e := range registry {
+		out[i] = e.ID()
+	}
+	return out
 }

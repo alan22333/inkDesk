@@ -39,8 +39,10 @@ type Target struct {
 	// URLPrefix the URL that maps to it (e.g. "/images").
 	Dir       string
 	URLPrefix string
-	Endpoint  Endpoint
-	Client    *http.Client
+	// Flat skips the YYYY/MM subfolders (used for Hexo post asset folders).
+	Flat     bool
+	Endpoint Endpoint
+	Client   *http.Client
 }
 
 // Stored is the outcome of saving one image.
@@ -101,7 +103,11 @@ func saveLocal(data []byte, filename string, t Target, now time.Time) (Stored, e
 		urlPrefix = "/" + urlPrefix
 	}
 	year, month := now.Format("2006"), now.Format("01")
-	dir := filepath.Join(t.SiteRoot, filepath.FromSlash(baseDir), year, month)
+	subdir := path.Join(year, month)
+	if t.Flat {
+		subdir = ""
+	}
+	dir := filepath.Join(t.SiteRoot, filepath.FromSlash(baseDir), filepath.FromSlash(subdir))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return Stored{}, fmt.Errorf("无法创建图片目录: %w", err)
 	}
@@ -110,8 +116,8 @@ func saveLocal(data []byte, filename string, t Target, now time.Time) (Stored, e
 	if err := os.WriteFile(abs, data, 0o644); err != nil {
 		return Stored{}, fmt.Errorf("写入图片失败: %w", err)
 	}
-	urlPath := "/" + path.Join(strings.TrimPrefix(urlPrefix, "/"), year, month, name)
-	relPath := path.Join(baseDir, year, month, name)
+	urlPath := "/" + path.Join(strings.TrimPrefix(urlPrefix, "/"), subdir, name)
+	relPath := path.Join(baseDir, subdir, name)
 	return Stored{URL: urlPath, Path: relPath}, nil
 }
 

@@ -13,10 +13,13 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/alan22333/inkdesk/internal/engine"
+	"github.com/alan22333/inkdesk/internal/engine/astro"
 	"github.com/alan22333/inkdesk/internal/engine/docusaurus"
+	"github.com/alan22333/inkdesk/internal/engine/eleventy"
 	"github.com/alan22333/inkdesk/internal/engine/hexo"
 	"github.com/alan22333/inkdesk/internal/engine/hugo"
 	"github.com/alan22333/inkdesk/internal/engine/jekyll"
+	"github.com/alan22333/inkdesk/internal/engine/vitepress"
 	"github.com/alan22333/inkdesk/internal/service"
 	"github.com/alan22333/inkdesk/internal/settings"
 )
@@ -30,6 +33,7 @@ func init() {
 	application.RegisterEvent[service.JobLine]("job:line")
 	application.RegisterEvent[service.JobDone]("job:done")
 	application.RegisterEvent[bool]("app:flush")
+	application.RegisterEvent[[]string]("files:dropped")
 }
 
 func main() {
@@ -37,6 +41,9 @@ func main() {
 	engine.Register(&hugo.Hugo{})
 	engine.Register(&jekyll.Jekyll{})
 	engine.Register(&docusaurus.Docusaurus{})
+	engine.Register(&vitepress.VitePress{})
+	engine.Register(&astro.Astro{})
+	engine.Register(&eleventy.Eleventy{})
 
 	store, err := settings.Open("")
 	if err != nil {
@@ -173,12 +180,13 @@ func main() {
 	})
 
 	mainWindow := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:     "InkDesk",
-		Width:     1280,
-		Height:    820,
-		MinWidth:  960,
-		MinHeight: 600,
-		URL:       "/",
+		Title:          "InkDesk",
+		Width:          1280,
+		Height:         820,
+		MinWidth:       960,
+		MinHeight:      600,
+		URL:            "/",
+		EnableFileDrop: true,
 		Mac: application.MacWindow{
 			TitleBar:                application.MacTitleBarHiddenInset,
 			InvisibleTitleBarHeight: 40,

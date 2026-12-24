@@ -3,6 +3,7 @@ import {
   FileText,
   FolderOpen,
   GitBranch,
+  Keyboard,
   MonitorPlay,
   Palette,
   Settings,
@@ -27,6 +28,7 @@ export function Sidebar() {
   const view = useApp((s) => s.view);
   const go = useApp((s) => s.go);
   const site = useApp((s) => s.site);
+  const setHelpOpen = useApp((s) => s.setHelpOpen);
 
   return (
     <aside className="flex w-[72px] shrink-0 flex-col items-center border-r border-line bg-raised pb-3 pt-[var(--sidebar-top)]">
@@ -62,7 +64,16 @@ export function Sidebar() {
           );
         })}
       </nav>
-      <div className="mt-2 flex w-full justify-center border-t border-line/70 pt-2">
+      <div className="mt-2 flex w-full flex-col items-center gap-1 border-t border-line/70 pt-2">
+        <button
+          type="button"
+          title={t("shortcuts.open")}
+          aria-label={t("shortcuts.open")}
+          onClick={() => setHelpOpen(true)}
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink"
+        >
+          <Keyboard size={18} strokeWidth={1.8} />
+        </button>
         <button
           type="button"
           title={t("nav.switchSite")}

@@ -1,5 +1,8 @@
 import MarkdownIt from "markdown-it";
 import katexPlugin from "@renbaoshuo/markdown-it-katex";
+import attrsPlugin from "markdown-it-attrs";
+import footnotePlugin from "markdown-it-footnote";
+import taskListsPlugin from "markdown-it-task-lists";
 import hljs from "highlight.js/lib/common";
 
 /**
@@ -25,6 +28,9 @@ export const md = new MarkdownIt({
 });
 
 md.use(katexPlugin, { skipDelimitersCheck: true });
+md.use(footnotePlugin);
+md.use(attrsPlugin);
+md.use(taskListsPlugin, { enabled: true, label: true, labelAfter: true });
 
 export function renderMarkdown(src: string): string {
   return md.render(src);

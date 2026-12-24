@@ -2,6 +2,7 @@ import {
   useCallback,
   useDeferredValue,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ClipboardEvent,
@@ -9,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { Browser, Clipboard } from "@wailsio/runtime";
 import {
   ArchiveRestore,
   ArrowLeft,
@@ -16,14 +18,19 @@ import {
   CircleArrowUp,
   Code,
   Columns2,
+  Copy,
+  ExternalLink,
   Eye,
+  FolderOpen,
   History,
   LoaderCircle,
   Rocket,
   TriangleAlert,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import type { EditorView } from "@codemirror/view";
+import * as AppService from "../../bindings/github.com/alan22333/inkdesk/internal/service/appservice";
 import * as ImageService from "../../bindings/github.com/alan22333/inkdesk/internal/service/imageservice";
 import * as PostService from "../../bindings/github.com/alan22333/inkdesk/internal/service/postservice";
 import type {
@@ -33,13 +40,18 @@ import type {
 } from "../../bindings/github.com/alan22333/inkdesk/internal/service/models";
 import { showError } from "../actions";
 import { CodeEditor } from "../components/CodeEditor";
+import { EditorToolbar, applyMarkdownAction } from "../components/EditorToolbar";
 import { ErrorBox } from "../components/ErrorBox";
 import { HistoryDialog } from "../components/HistoryDialog";
+import { ImageInsertDialog } from "../components/ImageInsertDialog";
+import { ImageLibraryDialog } from "../components/ImageLibraryDialog";
 import { MarkdownPreview } from "../components/MarkdownPreview";
 import { SummaryBar } from "../components/SummaryBar";
-import { errorInfo, hintText, type ErrorInfo } from "../lib/errors";
+import { errorInfo, localizeError, type ErrorInfo } from "../lib/errors";
 import { registerFlush } from "../lib/closeGuard";
 import { fieldsOf, isDirty, type PostFields } from "../lib/frontmatter";
+import { prepareImageFile, type PreparedImage } from "../lib/images";
+import { countWords, readingMinutes } from "../lib/words";
 import { btn, btnGhost, iconBtn } from "../lib/ui";
 import { useApp } from "../store";
 
@@ -51,22 +63,17 @@ const MODES: { id: Mode; icon: LucideIcon; key: string }[] = [
   { id: "preview", icon: Eye, key: "editor.mode.preview" },
 ];
 
-function fileToDataURL(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error ?? new Error("read failed"));
-    reader.readAsDataURL(file);
-  });
-}
-
 export default function EditorPage({ path }: { path: string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const closePost = useApp((s) => s.closePost);
   const site = useApp((s) => s.site);
   const go = useApp((s) => s.go);
   const openPost = useApp((s) => s.openPost);
   const toast = useApp((s) => s.toast);
+  const tabs = useApp((s) => s.tabs);
+  const switchTab = useApp((s) => s.switchTab);
+  const closeTab = useApp((s) => s.closeTab);
+  const setTabTitle = useApp((s) => s.setTabTitle);
 
   const [detail, setDetail] = useState<PostDetail | null>(null);
   const [draft, setDraft] = useState<PostFields | null>(null);
@@ -80,6 +87,9 @@ export default function EditorPage({ path }: { path: string }) {
   const [publishing, setPublishing] = useState(false);
   const [unpublishing, setUnpublishing] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [imageQueue, setImageQueue] = useState<PreparedImage[]>([]);
+  const [imageBusy, setImageBusy] = useState(false);
+  const [imageLibOpen, setImageLibOpen] = useState(false);
 
   const viewRef = useRef<EditorView | null>(null);
   const draftRef = useRef<PostFields | null>(draft);
@@ -192,31 +202,45 @@ export default function EditorPage({ path }: { path: string }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [save]);
 
-  useEffect(() => {
-    return registerFlush(async () => {
-      while (
-        draftRef.current &&
-        detailRef.current &&
-        isDirty(draftRef.current, detailRef.current)
-      ) {
-        const ok = await save();
-        if (!ok) return false;
-      }
-      return true;
-    });
-  }, [save]);
-
-  const back = useCallback(async () => {
+  const flushDirty = useCallback(async (): Promise<boolean> => {
     while (
       draftRef.current &&
       detailRef.current &&
       isDirty(draftRef.current, detailRef.current)
     ) {
       const ok = await save();
-      if (!ok) return;
+      if (!ok) return false;
     }
-    closePost();
-  }, [save, closePost]);
+    return true;
+  }, [save]);
+
+  useEffect(() => {
+    return registerFlush(flushDirty);
+  }, [flushDirty]);
+
+  const back = useCallback(async () => {
+    if (!(await flushDirty())) return;
+    closeTab(path);
+  }, [flushDirty, closeTab, path]);
+
+  const switchToTab = useCallback(
+    async (next: string) => {
+      if (next === path) return;
+      if (!(await flushDirty())) return;
+      switchTab(next);
+    },
+    [path, flushDirty, switchTab]
+  );
+
+  const closeTabRequest = useCallback(
+    async (target: string) => {
+      if (target === path) {
+        if (!(await flushDirty())) return;
+      }
+      closeTab(target);
+    },
+    [path, flushDirty, closeTab]
+  );
 
   const reload = useCallback(async () => {
     try {
@@ -232,27 +256,21 @@ export default function EditorPage({ path }: { path: string }) {
   }, [path]);
 
   const publish = useCallback(async () => {
-    while (
-      draftRef.current &&
-      detailRef.current &&
-      isDirty(draftRef.current, detailRef.current)
-    ) {
-      const ok = await save();
-      if (!ok) return;
-    }
+    if (!(await flushDirty())) return;
     const det = detailRef.current;
     if (!det) return;
     setPublishing(true);
     try {
       const d = await PostService.Publish(det.path);
       toast("info", t("editor.publishedDraft"));
+      closeTab(det.path);
       openPost(d.path);
     } catch (e) {
       showError(e);
     } finally {
       setPublishing(false);
     }
-  }, [save, toast, t, openPost]);
+  }, [flushDirty, toast, t, openPost, closeTab]);
 
   const saveCopy = useCallback(async () => {
     const req = currentReq();
@@ -266,40 +284,27 @@ export default function EditorPage({ path }: { path: string }) {
   }, [currentReq, toast, t]);
 
   const unpublish = useCallback(async () => {
-    while (
-      draftRef.current &&
-      detailRef.current &&
-      isDirty(draftRef.current, detailRef.current)
-    ) {
-      const ok = await save();
-      if (!ok) return;
-    }
+    if (!(await flushDirty())) return;
     const det = detailRef.current;
     if (!det) return;
     setUnpublishing(true);
     try {
       const d = await PostService.Unpublish(det.path);
       toast("info", t("editor.unpublished"));
+      closeTab(det.path);
       openPost(d.path);
     } catch (e) {
       showError(e);
     } finally {
       setUnpublishing(false);
     }
-  }, [save, toast, t, openPost]);
+  }, [flushDirty, toast, t, openPost, closeTab]);
 
   const restoreVersion = useCallback(
     async (rev: string) => {
       const det = detailRef.current;
       if (!det) return;
-      while (
-        draftRef.current &&
-        detailRef.current &&
-        isDirty(draftRef.current, detailRef.current)
-      ) {
-        const ok = await save();
-        if (!ok) throw new Error(t("editor.saveFailed"));
-      }
+      if (!(await flushDirty())) throw new Error(t("editor.saveFailed"));
       const d = await PostService.RestoreVersion(path, rev);
       const fresh = fieldsOf(d);
       detailRef.current = d;
@@ -312,21 +317,14 @@ export default function EditorPage({ path }: { path: string }) {
       setHistoryOpen(false);
       toast("info", t("editor.history.restored"));
     },
-    [path, save, toast, t]
+    [path, flushDirty, toast, t]
   );
 
   const goDeploy = useCallback(async () => {
-    while (
-      draftRef.current &&
-      detailRef.current &&
-      isDirty(draftRef.current, detailRef.current)
-    ) {
-      const ok = await save();
-      if (!ok) return;
-    }
+    if (!(await flushDirty())) return;
     closePost();
     go("deploy");
-  }, [save, closePost, go]);
+  }, [flushDirty, closePost, go]);
 
   const onBodyChange = useCallback(
     (value: string) => {
@@ -335,30 +333,51 @@ export default function EditorPage({ path }: { path: string }) {
     [update]
   );
 
-  const insertImage = useCallback(
-    async (file: File) => {
+  const insertSnippet = useCallback(
+    (snippet: string) => {
+      const view = viewRef.current;
+      if (view) {
+        const sel = view.state.selection.main;
+        view.dispatch({
+          changes: { from: sel.from, to: sel.to, insert: snippet },
+          selection: { anchor: sel.from + snippet.length },
+        });
+        view.focus();
+      } else {
+        update({ body: `${draftRef.current?.body ?? ""}\n${snippet}` });
+      }
+    },
+    [update]
+  );
+
+  const queueImages = useCallback(async (files: File[]) => {
+    try {
+      const prepared: PreparedImage[] = [];
+      for (const f of files) prepared.push(await prepareImageFile(f));
+      setImageQueue((q) => [...q, ...prepared]);
+    } catch (e) {
+      showError(e);
+    }
+  }, []);
+
+  const confirmInsertImage = useCallback(
+    async (filename: string, alt: string) => {
+      const current = imageQueue[0];
+      if (!current || imageBusy) return;
+      setImageBusy(true);
       try {
-        const dataURL = await fileToDataURL(file);
-        const stored = await ImageService.SaveImage(dataURL, file.name || "image.png");
-        const alt = (file.name || "image").replace(/\.[^.]+$/, "");
-        const snippet = `![${alt}](${stored.url})`;
-        const view = viewRef.current;
-        if (view) {
-          const sel = view.state.selection.main;
-          view.dispatch({
-            changes: { from: sel.from, to: sel.to, insert: snippet },
-            selection: { anchor: sel.from + snippet.length },
-          });
-          view.focus();
-        } else {
-          update({ body: `${draftRef.current?.body ?? ""}\n${snippet}` });
-        }
+        const stored = await ImageService.SaveImageForPost(current.dataURL, filename, path);
+        const label = alt || filename.replace(/\.[^.]+$/, "");
+        insertSnippet(`![${label}](${stored.url})`);
+        setImageQueue((q) => q.slice(1));
         toast("info", t("editor.imageInserted"));
       } catch (e) {
         showError(e);
+      } finally {
+        setImageBusy(false);
       }
     },
-    [toast, t, update]
+    [imageQueue, imageBusy, path, insertSnippet, toast, t]
   );
 
   const onPasteCapture = useCallback(
@@ -372,13 +391,13 @@ export default function EditorPage({ path }: { path: string }) {
           if (f) {
             e.preventDefault();
             e.stopPropagation();
-            void insertImage(f);
+            void queueImages([f]);
           }
           return;
         }
       }
     },
-    [insertImage]
+    [queueImages]
   );
 
   const onDropCapture = useCallback(
@@ -388,14 +407,64 @@ export default function EditorPage({ path }: { path: string }) {
       if (imgs.length === 0) return;
       e.preventDefault();
       e.stopPropagation();
-      void (async () => {
-        for (const f of imgs) await insertImage(f);
-      })();
+      void queueImages(imgs);
     },
-    [insertImage]
+    [queueImages]
   );
 
   const deferredBody = useDeferredValue(draft?.body ?? "");
+
+  const stats = useMemo(() => {
+    const words = countWords(draft?.body ?? "");
+    return { words, minutes: readingMinutes(words) };
+  }, [draft?.body]);
+
+  const detailUrl = detail?.url
+    ? (site?.siteUrl ?? "").replace(/\/$/, "") + detail.url
+    : "";
+
+  useEffect(() => {
+    if (!detail) return;
+    const title =
+      (draft?.title ?? "").trim() ||
+      detail.title ||
+      path.split("/").pop()?.replace(/\.(md|markdown)$/i, "") ||
+      path;
+    setTabTitle(path, title);
+  }, [draft?.title, detail, path, setTabTitle]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest?.(".cm-editor")) return;
+      const view = viewRef.current;
+      if (!view) return;
+      const key = e.key.toLowerCase();
+      if (key === "b") {
+        e.preventDefault();
+        applyMarkdownAction(view, "bold");
+      } else if (key === "i") {
+        e.preventDefault();
+        applyMarkdownAction(view, "italic");
+      } else if (key === "k") {
+        e.preventDefault();
+        applyMarkdownAction(view, "link");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const copyDetailURL = useCallback(async () => {
+    if (!detailUrl) return;
+    try {
+      await Clipboard.SetText(detailUrl);
+      toast("info", t("common.copied", { text: detailUrl }));
+    } catch (e) {
+      showError(e);
+    }
+  }, [detailUrl, toast, t]);
 
   if (loadErr) {
     return (
@@ -403,7 +472,7 @@ export default function EditorPage({ path }: { path: string }) {
         <div className="h-[var(--titlebar-inset)] shrink-0 bg-raised" />
         <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8">
           <ErrorBox info={loadErr} className="w-full max-w-md" />
-          <button type="button" className={btn} onClick={() => closePost()}>
+          <button type="button" className={btn} onClick={() => closeTab(path)}>
             {t("editor.back")}
           </button>
         </div>
@@ -421,6 +490,8 @@ export default function EditorPage({ path }: { path: string }) {
       </div>
     );
   }
+
+  const saveLocal = saveErr ? localizeError(saveErr, t, i18n.language || "zh") : null;
 
   let saveState: ReactNode;
   if (saving) {
@@ -454,6 +525,40 @@ export default function EditorPage({ path }: { path: string }) {
   return (
     <div className="flex h-screen flex-col bg-paper text-ink">
       <div className="h-[var(--titlebar-inset)] shrink-0 bg-raised" />
+      {tabs.length > 1 && (
+        <div className="flex h-8 shrink-0 items-center gap-1 overflow-x-auto border-b border-line bg-paper px-2">
+          {tabs.map((tab) => {
+            const active = tab.path === path;
+            return (
+              <div
+                key={tab.path}
+                className={`group flex h-6 max-w-[190px] shrink-0 items-center rounded-md border text-[11.5px] transition-colors ${
+                  active
+                    ? "border-line bg-raised text-ink shadow-sm"
+                    : "border-transparent text-muted hover:bg-hover hover:text-ink"
+                }`}
+              >
+                <button
+                  type="button"
+                  className="min-w-0 flex-1 truncate px-2 py-1 text-left"
+                  title={tab.path}
+                  onClick={() => void switchToTab(tab.path)}
+                >
+                  {tab.title}
+                </button>
+                <button
+                  type="button"
+                  className="mr-0.5 rounded p-0.5 text-faint transition-colors hover:bg-hover hover:text-ink"
+                  aria-label={t("common.close")}
+                  onClick={() => void closeTabRequest(tab.path)}
+                >
+                  <X size={11} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
       <header className="flex h-[52px] shrink-0 items-center gap-3 border-b border-line bg-raised px-4">
         <button
           type="button"
@@ -472,7 +577,38 @@ export default function EditorPage({ path }: { path: string }) {
           </div>
         </div>
         <div className="ml-1 shrink-0 text-[12px]">{saveState}</div>
+        <div className="ml-1 hidden shrink-0 text-[12px] tabular-nums text-muted lg:block">
+          {t("editor.stats", { words: stats.words, minutes: stats.minutes })}
+        </div>
         <div className="ml-auto flex items-center gap-1">
+          <button
+            type="button"
+            className={`${iconBtn} ml-1`}
+            title={t("posts.copyUrl")}
+            disabled={!detailUrl}
+            onClick={() => void copyDetailURL()}
+          >
+            <Copy size={15} />
+          </button>
+          <button
+            type="button"
+            className={iconBtn}
+            title={t("posts.openBrowser")}
+            disabled={!detailUrl}
+            onClick={() => {
+              if (detailUrl) void Browser.OpenURL(detailUrl);
+            }}
+          >
+            <ExternalLink size={15} />
+          </button>
+          <button
+            type="button"
+            className={iconBtn}
+            title={t("posts.reveal")}
+            onClick={() => void AppService.RevealPath(detail.path).catch(showError)}
+          >
+            <FolderOpen size={15} />
+          </button>
           <button
             type="button"
             className={`${iconBtn} mr-1`}
@@ -548,11 +684,9 @@ export default function EditorPage({ path }: { path: string }) {
         <div className="flex shrink-0 items-start gap-3 border-b border-danger/30 bg-danger-soft px-6 py-2.5 text-[13px]">
           <TriangleAlert size={16} className="mt-0.5 shrink-0 text-danger" />
           <div className="min-w-0 flex-1">
-            <div className="font-medium text-danger">{saveErr.message}</div>
-            {saveErr.hint && (
-              <div className="mt-0.5 text-[12px] text-muted">
-                {hintText(saveErr.hint, t)}
-              </div>
+            <div className="font-medium text-danger">{saveLocal?.message}</div>
+            {saveLocal?.hint && (
+              <div className="mt-0.5 text-[12px] text-muted">{saveLocal.hint}</div>
             )}
             {saveErr.code === "post.conflict" && (
               <div className="mt-0.5 text-[12px] text-muted">
@@ -595,6 +729,12 @@ export default function EditorPage({ path }: { path: string }) {
             onPasteCapture={onPasteCapture}
             onDropCapture={onDropCapture}
           >
+            <div className="flex shrink-0 items-center border-b border-line bg-raised/60 px-2 py-1">
+              <EditorToolbar
+                getView={() => viewRef.current}
+                onImageLibrary={() => setImageLibOpen(true)}
+              />
+            </div>
             <CodeEditor
               key={rev}
               doc={draft.body}
@@ -623,6 +763,26 @@ export default function EditorPage({ path }: { path: string }) {
           path={path}
           onClose={() => setHistoryOpen(false)}
           onRestore={restoreVersion}
+        />
+      )}
+      {imageQueue.length > 0 && (
+        <ImageInsertDialog
+          image={imageQueue[0]}
+          busy={imageBusy}
+          onCancel={() => {
+            if (!imageBusy) setImageQueue((q) => q.slice(1));
+          }}
+          onConfirm={(filename, alt) => void confirmInsertImage(filename, alt)}
+        />
+      )}
+      {imageLibOpen && (
+        <ImageLibraryDialog
+          onClose={() => setImageLibOpen(false)}
+          onPick={(image) => {
+            setImageLibOpen(false);
+            insertSnippet(`![${image.name.replace(/\.[^.]+$/, "")}](${image.url})`);
+            toast("info", t("editor.imageInserted"));
+          }}
         />
       )}
     </div>

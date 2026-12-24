@@ -45,3 +45,37 @@ export function hintText(hint: string | undefined, t: (key: string) => string): 
   const text = t(key);
   return text === key ? hint : text;
 }
+
+/**
+ * Localise a service error for the current UI language. The backend messages
+ * are Chinese; English UI translates by error code when a key exists and
+ * falls back to the original text otherwise.
+ */
+export function localizeError(
+  info: ErrorInfo,
+  t: (key: string) => string,
+  language: string
+): ErrorInfo {
+  const en = language.toLowerCase().startsWith("en");
+  let message = info.message;
+  let hint = info.hint;
+  if (hint) {
+    const hintKey = `hint.${hint}`;
+    const hintTranslated = t(hintKey);
+    if (hintTranslated !== hintKey) hint = hintTranslated;
+  }
+  if (!en || !info.code) return { code: info.code, message, hint };
+  const key = `error.${info.code}`;
+  const translated = t(key);
+  if (translated !== key) message = translated;
+  if (hint) {
+    const codeHintKey = `error.hint.${info.code}`;
+    const codeHint = t(codeHintKey);
+    if (codeHint !== codeHintKey) {
+      hint = codeHint;
+    } else if (/[\u4e00-\u9fff]/.test(hint)) {
+      hint = "";
+    }
+  }
+  return { code: info.code, message, hint };
+}

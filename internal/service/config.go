@@ -74,6 +74,11 @@ func (s *ConfigService) read(site *openSite, sc engine.ConfigSchema) ConfigFile 
 	}
 	cf.Exists = true
 	cf.Raw = string(raw)
+	if sc.ReadOnly {
+		cf.Values = []ConfigValue{}
+		cf.Comments = map[string]string{}
+		return cf
+	}
 	doc, err := loadConfigDoc(sc.File, cf.Raw)
 	if err != nil {
 		cf.Error = err.Error()
@@ -243,6 +248,9 @@ func (s *ConfigService) SetValue(schemaID string, path []string, value any) (Con
 	if err != nil {
 		return ConfigFile{}, err
 	}
+	if sc.ReadOnly {
+		return ConfigFile{}, errf("config.readonly", "该配置文件只支持查看，请用外部编辑器修改", "这个配置文件不支持在 InkDesk 中直接修改")
+	}
 	field, ok := findField(sc, path)
 	if !ok {
 		return ConfigFile{}, errf("config.field", "", "配置项不在表单范围内：%s", strings.Join(path, "."))
@@ -385,6 +393,9 @@ func (s *ConfigService) SaveRaw(schemaID string, raw string) (ConfigFile, error)
 	sc, err := s.schemaByID(site, schemaID)
 	if err != nil {
 		return ConfigFile{}, err
+	}
+	if sc.ReadOnly {
+		return ConfigFile{}, errf("config.readonly", "该配置文件只支持查看，请用外部编辑器修改", "这个配置文件不支持在 InkDesk 中直接修改")
 	}
 	if strings.TrimSpace(raw) != "" {
 		if isTOMLConfig(sc.File) {

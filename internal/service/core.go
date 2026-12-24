@@ -47,7 +47,7 @@ func wrap(err error) error {
 	}
 	var ge *git.Error
 	if errors.As(err, &ge) {
-		return &Error{Code: "git." + string(ge.Kind), Message: ge.Error(), Hint: ge.Hint()}
+		return &Error{Code: "git." + string(ge.Kind), Message: ge.Error(), Hint: "git." + string(ge.Kind)}
 	}
 	return &Error{Code: "internal", Message: err.Error()}
 }

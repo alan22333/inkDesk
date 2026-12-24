@@ -1,10 +1,11 @@
 import { useEffect } from "react";
 import { Events } from "@wailsio/runtime";
 import * as AppService from "../bindings/github.com/alan22333/inkdesk/internal/service/appservice";
-import { bootstrap } from "./actions";
+import { bootstrap, openSitePath } from "./actions";
 import { flushAll } from "./lib/closeGuard";
 import { applyPlatform } from "./lib/platform";
 import { Sidebar } from "./components/Sidebar";
+import { ShortcutsDialog } from "./components/ShortcutsDialog";
 import { Toasts } from "./components/Toasts";
 import ConfigPage from "./pages/ConfigPage";
 import DeployPage from "./pages/DeployPage";
@@ -22,10 +23,37 @@ export default function App() {
   const site = useApp((s) => s.site);
   const editing = useApp((s) => s.editing);
   const view = useApp((s) => s.view);
+  const helpOpen = useApp((s) => s.helpOpen);
+  const setHelpOpen = useApp((s) => s.setHelpOpen);
 
   useEffect(() => {
     void bootstrap();
   }, []);
+
+  // "?" opens the keyboard shortcut reference when not typing.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "?" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)) return;
+      e.preventDefault();
+      setHelpOpen(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [setHelpOpen]);
+
+  // Dropping a folder on the welcome screen opens it as a site.
+  useEffect(() => {
+    if (site) return;
+    const off = Events.On("files:dropped", (ev) => {
+      const files = (ev.data as string[] | null) ?? [];
+      if (files.length > 0) void openSitePath(files[0]);
+    });
+    return () => {
+      off();
+    };
+  }, [site]);
 
   // The backend holds window close / quit until pending edits are saved.
   useEffect(() => {
@@ -87,6 +115,7 @@ export default function App() {
   return (
     <>
       {screen}
+      {helpOpen && <ShortcutsDialog onClose={() => setHelpOpen(false)} />}
       <Toasts />
     </>
   );

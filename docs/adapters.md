@@ -1,6 +1,6 @@
 # 引擎适配器开发指南
 
-InkDesk 的内核（文章读写、配置编辑、预览、部署）和前端只认识 `internal/engine` 里的通用模型；一个静态博客生成器的全部差异都收在 `engine.Engine` 的实现里。目前已内置 `internal/engine/hexo`、`hugo`、`jekyll`、`docusaurus`，本文说明接口约定以及如何新增一个。
+InkDesk 的内核（文章读写、配置编辑、预览、部署）和前端只认识 `internal/engine` 里的通用模型；一个静态博客生成器的全部差异都收在 `engine.Engine` 的实现里。目前已内置 `internal/engine/hexo`、`hugo`、`jekyll`、`docusaurus`、`vitepress`、`astro`、`eleventy`，本文说明接口约定以及如何新增一个。
 
 ## 1. 实现 `engine.Engine`
 

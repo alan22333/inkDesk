@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { Browser } from "@wailsio/runtime";
 import {
+  ArchiveRestore,
   Clock3,
+  Download,
   CloudUpload,
   FolderOpen,
   FolderRoot,
   HardDrive,
   Image as ImageIcon,
   Languages,
+  ExternalLink,
   LoaderCircle,
   Monitor,
   Moon,
@@ -19,13 +23,14 @@ import {
 } from "lucide-react";
 import * as AppService from "../../bindings/github.com/alan22333/inkdesk/internal/service/appservice";
 import * as ImageService from "../../bindings/github.com/alan22333/inkdesk/internal/service/imageservice";
-import type { RecentSite } from "../../bindings/github.com/alan22333/inkdesk/internal/service/models";
+import type { RecentSite, ReleaseInfo } from "../../bindings/github.com/alan22333/inkdesk/internal/service/models";
 import type { ImageSettings } from "../../bindings/github.com/alan22333/inkdesk/internal/settings/models";
 import type { Stored } from "../../bindings/github.com/alan22333/inkdesk/internal/image/models";
 import { openSitePath, showError, updateSettings } from "../actions";
 import { applyAppearance } from "../lib/appearance";
+import { BackupDialog } from "../components/BackupDialog";
 import { ErrorBox } from "../components/ErrorBox";
-import { errorInfo, type ErrorInfo } from "../lib/errors";
+import { errorInfo, translateOr, type ErrorInfo } from "../lib/errors";
 import { headersToMap, imageDirFor, imageSettingsKey, mapToHeaders } from "../lib/settings";
 import { btn, btnPrimary, card, iconBtn, input, inputBase, select } from "../lib/ui";
 import { useApp } from "../store";
@@ -67,6 +72,10 @@ export default function SettingsPage() {
 
   const [recent, setRecent] = useState<RecentSite[]>([]);
   const [version, setVersion] = useState("");
+  const [backupOpen, setBackupOpen] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [release, setRelease] = useState<ReleaseInfo | null>(null);
+  const [releaseErr, setReleaseErr] = useState<ErrorInfo | null>(null);
   // Only re-fill the image form when the stored image settings actually
   // changed, so a language-only update never wipes unsaved edits.
   const imageSigRef = useRef("");
@@ -178,6 +187,20 @@ export default function SettingsPage() {
       setTestErr(errorInfo(e));
     } finally {
       setBusy(null);
+    }
+  };
+
+  const checkUpdate = async () => {
+    if (checkingUpdate) return;
+    setCheckingUpdate(true);
+    setReleaseErr(null);
+    try {
+      setRelease(await AppService.LatestRelease());
+    } catch (e) {
+      setRelease(null);
+      setReleaseErr(errorInfo(e));
+    } finally {
+      setCheckingUpdate(false);
     }
   };
 
@@ -428,9 +451,23 @@ export default function SettingsPage() {
             </div>
             <div className="grid grid-cols-[140px_minmax(0,1fr)] gap-y-1.5 text-[12px]">
               <span className="text-muted">{t("settings.siteRoot")}</span>
-              <span className="select-text break-all font-mono">{site.root}</span>
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="select-text break-all font-mono">{site.root}</span>
+                <button
+                  type="button"
+                  className={iconBtn}
+                  title={t("config.revealFile")}
+                  onClick={() => void AppService.RevealPath(".").catch(showError)}
+                >
+                  <FolderOpen size={13} />
+                </button>
+              </span>
               <span className="text-muted">{t("settings.siteEngine")}</span>
-              <span className="font-mono">{site.engine}</span>
+              <span className="font-mono">{translateOr(t, `engine.${site.engine}`, site.engine)}</span>
+              <span className="text-muted">{t("settings.siteEngineNote")}</span>
+              <span className="leading-relaxed text-muted">
+                {translateOr(t, `engine.note.${site.engine}`, "")}
+              </span>
               <span className="text-muted">{t("settings.sitePosts")}</span>
               <span className="font-mono">{site.paths.posts || "—"}</span>
               <span className="text-muted">{t("settings.siteDrafts")}</span>
@@ -442,10 +479,105 @@ export default function SettingsPage() {
               <span className="text-muted">{t("settings.siteThemeConfig")}</span>
               <span className="select-text break-all font-mono">{site.paths.themeConfig || "—"}</span>
               <span className="text-muted">{t("settings.siteUrl")}</span>
-              <span className="select-text break-all font-mono">{site.siteUrl || "—"}</span>
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="select-text break-all font-mono">{site.siteUrl || "—"}</span>
+                {site.siteUrl && (
+                  <button
+                    type="button"
+                    className={iconBtn}
+                    title={t("posts.openBrowser")}
+                    onClick={() => void Browser.OpenURL(site.siteUrl)}
+                  >
+                    <ExternalLink size={13} />
+                  </button>
+                )}
+              </span>
             </div>
           </section>
         )}
+
+        {site && (
+          <section className={`${card} mb-4 p-4`}>
+            <div className="flex items-start gap-4">
+              <div className="w-[240px] shrink-0">
+                <SectionTitle icon={ArchiveRestore}>{t("settings.backupTitle")}</SectionTitle>
+                <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
+                  {t("settings.backupDesc")}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" className={btn} onClick={() => setBackupOpen(true)}>
+                  <ArchiveRestore size={14} />
+                  {t("settings.backupManage")}
+                </button>
+                <button
+                  type="button"
+                  className={btn}
+                  onClick={() => void AppService.OpenBackupDir().catch(showError)}
+                >
+                  <FolderOpen size={14} />
+                  {t("backup.openDir")}
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        <section className={`${card} mb-4 p-4`}>
+          <div className="flex items-start gap-4">
+            <div className="w-[240px] shrink-0">
+              <SectionTitle icon={Download}>{t("settings.updateTitle")}</SectionTitle>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
+                {t("settings.updateDesc", { version: version || "0.1.1" })}
+              </p>
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className={btn}
+                  disabled={checkingUpdate}
+                  onClick={() => void checkUpdate()}
+                >
+                  {checkingUpdate ? (
+                    <LoaderCircle size={14} className="animate-spin" />
+                  ) : (
+                    <Download size={14} />
+                  )}
+                  {checkingUpdate ? t("settings.updateChecking") : t("settings.updateCheck")}
+                </button>
+                {release && (
+                  <span className="text-[12px] text-muted">
+                    {release.newer
+                      ? t("settings.updateAvailable", { version: release.version })
+                      : t("settings.updateLatest")}
+                  </span>
+                )}
+                {release?.newer && release.url && (
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1 text-[12px] text-accent hover:underline"
+                    onClick={() => void Browser.OpenURL(release.url)}
+                  >
+                    <ExternalLink size={12} />
+                    {t("update.view")}
+                  </button>
+                )}
+              </div>
+              {release?.notes && (
+                <details open={release.newer} className="mt-2 text-[12px] text-muted">
+                  <summary className="cursor-pointer select-none text-[11.5px] text-faint hover:text-ink">
+                    {t("settings.updateNotes")}
+                  </summary>
+                  <pre className="mt-1.5 max-h-40 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-paper px-2.5 py-2 font-sans text-[11.5px] leading-relaxed">
+                    {release.notes}
+                  </pre>
+                </details>
+              )}
+              {releaseErr && <ErrorBox info={releaseErr} className="mt-2" />}
+            </div>
+          </div>
+        </section>
 
         <section className={`${card} mb-4`}>
           <div className="flex items-center gap-2 border-b border-line px-4 py-2">
@@ -504,6 +636,14 @@ export default function SettingsPage() {
           {t("settings.about", { version: version || "0.1.1" })}
         </p>
       </div>
+      {backupOpen && (
+        <BackupDialog
+          onClose={() => setBackupOpen(false)}
+          onRestored={() => {
+            void loadRecent();
+          }}
+        />
+      )}
     </div>
   );
 }

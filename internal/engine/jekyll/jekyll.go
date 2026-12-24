@@ -305,6 +305,9 @@ func (*Jekyll) NewPost(root string, req engine.NewPostRequest) (engine.NewPostRe
 	}
 	c := readConfig(root)
 	slug := slugify(title)
+	if custom := strings.TrimSpace(req.Slug); custom != "" {
+		slug = slugify(custom)
+	}
 	ext := ".md"
 	var rel string
 	switch layout {

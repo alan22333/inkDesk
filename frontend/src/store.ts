@@ -9,6 +9,11 @@ export interface ToastAction {
   run: () => void | Promise<void>;
 }
 
+export interface EditorTab {
+  path: string;
+  title: string;
+}
+
 export interface Toast {
   id: number;
   kind: "info" | "error";
@@ -24,6 +29,9 @@ interface AppState {
   view: View;
   /** Relative path of the post open in the writing view; null = show the main shell. */
   editing: string | null;
+  /** Posts opened in the writing view's tab strip. */
+  tabs: EditorTab[];
+  helpOpen: boolean;
   toasts: Toast[];
 
   setBooted(v: boolean): void;
@@ -31,6 +39,10 @@ interface AppState {
   setSettings(s: Settings): void;
   go(view: View): void;
   openPost(path: string): void;
+  switchTab(path: string): void;
+  closeTab(path: string): void;
+  setTabTitle(path: string, title: string): void;
+  setHelpOpen(open: boolean): void;
   closePost(): void;
   toast(kind: Toast["kind"], text: string, hint?: string, action?: ToastAction): void;
   dismiss(id: number): void;
@@ -45,13 +57,35 @@ export const useApp = create<AppState>((set, get) => ({
   settings: null,
   view: "posts",
   editing: null,
+  tabs: [],
+  helpOpen: false,
   toasts: [],
 
   setBooted: (v) => set({ booted: v }),
-  setSite: (site) => set(site ? { site } : { site: null, editing: null, view: "posts" }),
+  setSite: (site) => set(site ? { site } : { site: null, editing: null, tabs: [], view: "posts" }),
   setSettings: (s) => set({ settings: s }),
-  go: (view) => set({ view, editing: null }),
-  openPost: (path) => set({ editing: path }),
+  go: (view) => set({ view, editing: null, tabs: [] }),
+  openPost: (path) => {
+    const tabs = get().tabs;
+    const name = path.split("/").pop() ?? path;
+    const title = name.replace(/\.(md|markdown)$/i, "");
+    set({
+      editing: path,
+      tabs: tabs.some((t) => t.path === path) ? tabs : [...tabs, { path, title }],
+    });
+  },
+  switchTab: (path) => set({ editing: path }),
+  closeTab: (path) =>
+    set((s) => {
+      const tabs = s.tabs.filter((t) => t.path !== path);
+      if (s.editing !== path) return { tabs };
+      return { tabs, editing: tabs.length > 0 ? tabs[tabs.length - 1].path : null };
+    }),
+  setTabTitle: (path, title) =>
+    set((s) => ({
+      tabs: s.tabs.map((t) => (t.path === path ? { ...t, title } : t)),
+    })),
+  setHelpOpen: (open) => set({ helpOpen: open }),
   closePost: () => set({ editing: null }),
 
   toast: (kind, text, hint, action) => {

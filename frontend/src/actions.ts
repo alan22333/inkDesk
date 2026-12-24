@@ -1,8 +1,9 @@
+import { Browser } from "@wailsio/runtime";
 import * as AppService from "../bindings/github.com/alan22333/inkdesk/internal/service/appservice";
 import type { ImageSettings } from "../bindings/github.com/alan22333/inkdesk/internal/settings/models";
 import i18n from "./i18n";
 import { applyAppearance } from "./lib/appearance";
-import { errorInfo } from "./lib/errors";
+import { errorInfo, localizeError } from "./lib/errors";
 import { useApp } from "./store";
 
 export async function bootstrap(): Promise<void> {
@@ -24,11 +25,43 @@ export async function bootstrap(): Promise<void> {
     // Nothing restored; the welcome screen takes over.
   }
   useApp.getState().setBooted(true);
+  // Best-effort update check: never blocks startup and stays silent offline.
+  void AppService.LatestRelease()
+    .then((rel) => {
+      if (rel?.newer && rel.url) {
+        useApp.getState().toast(
+          "info",
+          i18n.t("update.available", { version: rel.version }),
+          i18n.t("update.current", { version: rel.current }),
+          {
+            label: i18n.t("update.view"),
+            run: () => {
+              void Browser.OpenURL(rel.url);
+            },
+          }
+        );
+      }
+    })
+    .catch(() => {});
 }
 
 export async function openSitePath(path: string): Promise<boolean> {
   try {
     const info = await AppService.OpenSite(path);
+    useApp.getState().setSite(info);
+    useApp.getState().go("posts");
+    return true;
+  } catch (e) {
+    showError(e);
+    return false;
+  }
+}
+
+export async function openSiteAs(engineID: string): Promise<boolean> {
+  try {
+    const dir = await AppService.PickFolder();
+    if (!dir) return false;
+    const info = await AppService.OpenSiteAs(dir, engineID);
     useApp.getState().setSite(info);
     useApp.getState().go("posts");
     return true;
@@ -71,6 +104,6 @@ export async function updateSettings(
 }
 
 export function showError(e: unknown): void {
-  const info = errorInfo(e);
+  const info = localizeError(errorInfo(e), i18n.t.bind(i18n), i18n.language || "zh");
   useApp.getState().toast("error", info.message, info.hint || undefined);
 }

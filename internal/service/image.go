@@ -55,14 +55,25 @@ func (s *ImageService) target() (image.Target, error) {
 			return image.Target{}, err
 		}
 		t.SiteRoot = site.root
-		if lp, ok := site.eng.(engine.ImageLayoutProvider); ok {
-			l := lp.ImageLayout(site.root, st.Image.LocalDir)
-			t.Dir, t.URLPrefix = l.Dir, l.URLPrefix
-		} else {
-			t.SourceDir = site.paths().SourceDir
-		}
+		l := imageLayoutFor(site, st.Image.LocalDir)
+		t.Dir, t.URLPrefix = l.Dir, l.URLPrefix
 	}
 	return t, nil
+}
+
+func imageLayoutFor(site *openSite, localDir string) engine.ImageLayout {
+	if strings.Trim(localDir, "/") == "" {
+		localDir = "images"
+	}
+	if lp, ok := site.eng.(engine.ImageLayoutProvider); ok {
+		return lp.ImageLayout(site.root, localDir)
+	}
+	src := site.paths().SourceDir
+	if src == "" {
+		src = "source"
+	}
+	local := strings.Trim(localDir, "/")
+	return engine.ImageLayout{Dir: path.Join(src, local), URLPrefix: "/" + local}
 }
 
 // imageDirCandidate maps an uploaded-image URL (e.g. "/images/2026/12/a.png")

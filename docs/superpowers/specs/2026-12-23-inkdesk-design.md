@@ -6,7 +6,7 @@
 
 给 Hexo 这类静态博客一个通用、开源、离线的桌面工作台：文章管理 + 写作、配置可视化编辑、本地预览/构建、Git 提交与部署，四件事集中在一个应用里。数据全部留在本地文件系统上；不引入在线服务依赖（不依赖 Decap/Netlify Identity 之类的在线 CMS）。
 
-**引擎范围**：内置 Hexo、Hugo、Jekyll、Docusaurus 四个适配器；内核按「适配器」设计，可继续扩展 VitePress / Astro 等（见 `docs/adapters.md`）。
+**引擎范围**：内置 Hexo、Hugo、Jekyll、Docusaurus、VitePress、Astro、Eleventy 七个适配器；内核按「适配器」设计，可继续扩展 VuePress / Gatsby 等（见 `docs/adapters.md`）。
 
 ## 技术选型
 

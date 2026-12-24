@@ -33,6 +33,10 @@ describe("image settings helpers", () => {
     expect(imageDirFor("docusaurus", "", "images")).toBe("static/images");
     expect(imageDirFor("jekyll", ".", "images")).toBe("images");
     expect(imageDirFor("jekyll", "src", "images")).toBe("src/images");
+    expect(imageDirFor("vitepress", "docs", "images")).toBe("docs/public/images");
+    expect(imageDirFor("vitepress", ".", "images")).toBe("public/images");
+    expect(imageDirFor("astro", "src", "images")).toBe("public/images");
+    expect(imageDirFor("eleventy", "src", "images")).toBe("images");
     expect(imageDirFor(undefined, "", "")).toBe("source/images");
   });
 

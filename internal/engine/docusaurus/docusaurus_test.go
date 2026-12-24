@@ -50,7 +50,7 @@ func TestDetectAndPaths(t *testing.T) {
 	if l := d.ImageLayout(root, "images"); l.Dir != "static/images" || l.URLPrefix != "/images" {
 		t.Errorf("ImageLayout = %+v", l)
 	}
-	if schemas := d.ConfigSchemas(root); len(schemas) != 0 {
+	if schemas := d.ConfigSchemas(root); len(schemas) != 1 || !schemas[0].ReadOnly || schemas[0].File != "docusaurus.config.js" {
 		t.Errorf("schemas = %+v", schemas)
 	}
 	if got := d.SiteURL(root); got != "https://example.com" {

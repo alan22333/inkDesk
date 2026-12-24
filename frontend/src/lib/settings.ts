@@ -34,6 +34,14 @@ export function imageDirFor(
     case "hugo":
     case "docusaurus":
       return `static/${dir}`;
+    case "astro":
+      return `public/${dir}`;
+    case "vitepress": {
+      const src = (sourceDir ?? "").replace(/^\.\/?$|^\/+|\/+$/g, "");
+      return src ? `${src}/public/${dir}` : `public/${dir}`;
+    }
+    case "eleventy":
+      return dir;
     case "jekyll": {
       const src = (sourceDir ?? "").replace(/^\.\/?$|^\/+|\/+$/g, "");
       return src ? `${src}/${dir}` : dir;

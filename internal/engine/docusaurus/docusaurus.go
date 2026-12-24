@@ -125,8 +125,20 @@ func (*Docusaurus) ImageLayout(root string, localDir string) engine.ImageLayout 
 	return engine.ImageLayout{Dir: path.Join("static", localDir), URLPrefix: "/" + localDir}
 }
 
-// ConfigSchemas returns no schemas: the config is JavaScript/TypeScript.
-func (*Docusaurus) ConfigSchemas(root string) []engine.ConfigSchema { return nil }
+// ConfigSchemas exposes the JavaScript/TypeScript config read-only.
+func (*Docusaurus) ConfigSchemas(root string) []engine.ConfigSchema {
+	file := configFile(root)
+	if file == "" {
+		return nil
+	}
+	return []engine.ConfigSchema{{
+		ID:       "site",
+		Label:    "站点配置（Docusaurus）",
+		File:     file,
+		Groups:   []engine.FieldGroup{},
+		ReadOnly: true,
+	}}
+}
 
 func cliPath(root string) (string, error) {
 	for _, rel := range []string{
@@ -252,6 +264,9 @@ func (*Docusaurus) NewPost(root string, req engine.NewPostRequest) (engine.NewPo
 		date = time.Now()
 	}
 	slug := slugify(title)
+	if custom := strings.TrimSpace(req.Slug); custom != "" {
+		slug = slugify(custom)
+	}
 	rel := path.Join("blog", date.Format("2006-01-02")+"-"+slug+".md")
 	draft := layout == "draft"
 	content := fmt.Sprintf("---\ntitle: %s\ndate: %s\ndraft: %t\ntags: []\n---\n\n", yamlQuote(title), date.Format("2006-01-02 15:04:05"), draft)

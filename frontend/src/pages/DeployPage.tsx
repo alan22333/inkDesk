@@ -16,13 +16,16 @@ import {
   RefreshCw,
   Sparkles,
 } from "lucide-react";
+import * as AppService from "../../bindings/github.com/alan22333/inkdesk/internal/service/appservice";
 import * as DeployService from "../../bindings/github.com/alan22333/inkdesk/internal/service/deployservice";
 import type {
   DeployStatus,
   FileChange,
 } from "../../bindings/github.com/alan22333/inkdesk/internal/service/models";
-import type { Patch } from "../../bindings/github.com/alan22333/inkdesk/internal/git/models";
+import type { Branch, CommitDetail, Patch } from "../../bindings/github.com/alan22333/inkdesk/internal/git/models";
+import { showError } from "../actions";
 import { ErrorBox } from "../components/ErrorBox";
+import { Modal } from "../components/Modal";
 import {
   diffIsStaged,
   diffLineKind,
@@ -49,6 +52,12 @@ interface Notice {
   text: string;
   detail?: string;
   showSite?: boolean;
+}
+
+interface DetailState {
+  loading: boolean;
+  detail?: CommitDetail;
+  error?: ErrorInfo;
 }
 
 const LETTER: Record<FileKind, string> = {
@@ -84,6 +93,7 @@ const LINE_CLASS: Record<DiffLineKind, string> = {
 export default function DeployPage() {
   const { t, i18n } = useTranslation();
   const site = useApp((s) => s.site);
+  const toast = useApp((s) => s.toast);
 
   const [status, setStatus] = useState<DeployStatus | null>(null);
   const [err, setErr] = useState<ErrorInfo | null>(null);
@@ -94,6 +104,25 @@ export default function DeployPage() {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [diffs, setDiffs] = useState<Record<string, DiffState>>({});
   const [message, setMessage] = useState("");
+  const [branchesOpen, setBranchesOpen] = useState(false);
+  const [branches, setBranches] = useState<Branch[] | null>(null);
+  const [branchErr, setBranchErr] = useState<ErrorInfo | null>(null);
+  const [branchBusy, setBranchBusy] = useState<string | null>(null);
+  const [openCommit, setOpenCommit] = useState<string | null>(null);
+  const [commitDetails, setCommitDetails] = useState<Record<string, DetailState>>({});
+  const [busySeconds, setBusySeconds] = useState(0);
+
+  useEffect(() => {
+    if (!busy) {
+      setBusySeconds(0);
+      return;
+    }
+    const start = Date.now();
+    const id = window.setInterval(() => {
+      setBusySeconds(Math.floor((Date.now() - start) / 1000));
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [busy]);
 
   const messageRef = useRef(message);
   messageRef.current = message;
@@ -273,6 +302,61 @@ export default function DeployPage() {
     }
   };
 
+  const openBranches = async () => {
+    setBranchesOpen(true);
+    setBranches(null);
+    setBranchErr(null);
+    try {
+      setBranches((await DeployService.Branches()) ?? []);
+    } catch (e) {
+      setBranchErr(errorInfo(e));
+      setBranches([]);
+    }
+  };
+
+  const switchBranch = async (name: string) => {
+    if (branchBusy) return;
+    setBranchBusy(name);
+    setBranchErr(null);
+    try {
+      const st = await DeployService.SwitchBranch(name);
+      applyStatus(st);
+      setBranchesOpen(false);
+      setMessage("");
+      setNotice({ text: t("deploy.switched", { name }) });
+    } catch (e) {
+      setBranchErr(errorInfo(e));
+    } finally {
+      setBranchBusy(null);
+    }
+  };
+
+  const toggleCommit = async (hash: string) => {
+    if (openCommit === hash) {
+      setOpenCommit(null);
+      return;
+    }
+    setOpenCommit(hash);
+    if (commitDetails[hash]?.detail) return;
+    setCommitDetails((prev) => ({ ...prev, [hash]: { loading: true } }));
+    try {
+      const detail = await DeployService.CommitDetail(hash);
+      setCommitDetails((prev) => ({ ...prev, [hash]: { loading: false, detail } }));
+    } catch (e) {
+      setCommitDetails((prev) => ({ ...prev, [hash]: { loading: false, error: errorInfo(e) } }));
+    }
+  };
+
+  const restoreCommitFile = async (hash: string, path: string) => {
+    try {
+      await DeployService.RestoreFileFromCommit(hash, path);
+      toast("info", t("deploy.restoredFile", { path }));
+      await load();
+    } catch (e) {
+      setActionErr(errorInfo(e));
+    }
+  };
+
   const renderContent = () => {
     if (err) {
       return (
@@ -357,6 +441,36 @@ export default function DeployPage() {
         {status.behind > 0 && status.ahead > 0 && (
           <div className="mb-4 rounded-lg border border-warn/40 bg-warn-soft px-3 py-2 text-[12px] text-warn">
             {t("deploy.divergedNote", { ahead: status.ahead, behind: status.behind })}
+          </div>
+        )}
+
+        {files.some((f) => fileKind(f) === "conflict") && (
+          <div className="mb-4 rounded-xl border border-danger/40 bg-danger-soft px-4 py-3 text-[12.5px] leading-relaxed text-danger">
+            <div className="font-medium">{t("deploy.conflictTitle")}</div>
+            <div className="mt-1 text-muted">{t("deploy.conflictBody")}</div>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={`${btn} border-danger/40 text-[12px]`}
+                onClick={() => {
+                  const f = files.find((x) => fileKind(x) === "conflict");
+                  if (f) void AppService.OpenExternalFile(f.path).catch(showError);
+                }}
+              >
+                <ExternalLink size={13} />
+                {t("deploy.conflictOpen")}
+              </button>
+              <button
+                type="button"
+                className={`${btn} border-danger/40 text-[12px]`}
+                onClick={() => {
+                  const f = files.find((x) => fileKind(x) === "conflict");
+                  if (f) void AppService.RevealPath(f.path).catch(showError);
+                }}
+              >
+                {t("deploy.conflictReveal")}
+              </button>
+            </div>
           </div>
         )}
 
@@ -551,20 +665,77 @@ export default function DeployPage() {
           {commits.length === 0 ? (
             <div className="px-4 py-4 text-[12px] text-faint">{t("deploy.noCommits")}</div>
           ) : (
-            commits.map((c) => (
-              <div
-                key={c.hash}
-                className="flex items-center gap-3 border-b border-line px-4 py-2 text-[12px] last:border-b-0"
-              >
-                <span className="shrink-0 rounded bg-code px-1.5 py-0.5 font-mono text-[11px] text-muted">
-                  {shortHash(c.hash)}
-                </span>
-                <span className="min-w-0 flex-1 truncate">{c.subject}</span>
-                <span className="shrink-0 text-[11px] text-faint">
-                  {c.author} · {formatCommitDate(c.date)}
-                </span>
-              </div>
-            ))
+            commits.map((c) => {
+              const open = openCommit === c.hash;
+              const ds = commitDetails[c.hash];
+              return (
+                <div key={c.hash} className="border-b border-line last:border-b-0">
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-3 px-4 py-2 text-left text-[12px] transition-colors hover:bg-hover"
+                    onClick={() => void toggleCommit(c.hash)}
+                  >
+                    <span className="shrink-0 rounded bg-code px-1.5 py-0.5 font-mono text-[11px] text-muted">
+                      {shortHash(c.hash)}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate">{c.subject}</span>
+                    <span className="shrink-0 text-[11px] text-faint">
+                      {c.author} · {formatCommitDate(c.date)}
+                    </span>
+                    {open ? (
+                      <ChevronUp size={14} className="shrink-0 text-faint" />
+                    ) : (
+                      <ChevronDown size={14} className="shrink-0 text-faint" />
+                    )}
+                  </button>
+                  {open && (
+                    <div className="border-t border-line bg-paper px-4 py-3">
+                      {!ds || ds.loading ? (
+                        <div className="flex items-center gap-2 text-[12px] text-faint">
+                          <LoaderCircle size={13} className="animate-spin" />
+                          {t("deploy.commitLoading")}
+                        </div>
+                      ) : ds.error ? (
+                        <ErrorBox info={ds.error} />
+                      ) : ds.detail ? (
+                        <div className="space-y-3">
+                          <div className="space-y-1.5">
+                            {(ds.detail.files ?? []).map((path) => (
+                              <div key={path} className="flex items-center gap-2 text-[12px]">
+                                <code className="min-w-0 flex-1 truncate font-mono">{path}</code>
+                                <button
+                                  type="button"
+                                  className={`${btn} px-2 py-0.5 text-[11.5px]`}
+                                  title={t("deploy.restoreFileHint")}
+                                  onClick={() => void restoreCommitFile(c.hash, path)}
+                                >
+                                  {t("deploy.restoreFile")}
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                          {ds.detail.patch && (
+                            <div>
+                              <div className="mb-1 text-[11px] text-faint">
+                                {t("deploy.commitPatch")}
+                                {ds.detail.truncated && ` · ${t("deploy.diffTruncated")}`}
+                              </div>
+                              <div className="diff-text max-h-[260px] overflow-auto rounded-lg border border-line">
+                                {ds.detail.patch.split("\n").map((ln, i) => (
+                                  <div key={i} className={`diff-line ${LINE_CLASS[diffLineKind(ln)]}`}>
+                                    {ln || " "}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      ) : null}
+                    </div>
+                  )}
+                </div>
+              );
+            })
           )}
         </section>
 
@@ -579,10 +750,16 @@ export default function DeployPage() {
         <h1 className="text-[18px] font-semibold">{t("deploy.title")}</h1>
         {status?.isRepo && (
           <div className="flex items-center gap-2 text-[12px] text-muted">
-            <span className="inline-flex items-center gap-1 rounded-md bg-code px-2 py-0.5 font-mono">
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 rounded-md bg-code px-2 py-0.5 font-mono transition-colors hover:bg-hover"
+              title={t("deploy.branches")}
+              onClick={() => void openBranches()}
+            >
               <GitBranch size={12} />
               {status.branch || "—"}
-            </span>
+              <ChevronDown size={11} className="text-faint" />
+            </button>
             {status.upstream && (
               <span className="font-mono text-[11px] text-faint">→ {status.upstream}</span>
             )}
@@ -649,12 +826,65 @@ export default function DeployPage() {
             ) : (
               <ArrowUpToLine size={14} />
             )}
-            {t("deploy.push")}
+            {busy === "push"
+              ? t("deploy.pushing", { seconds: busySeconds })
+              : t("deploy.push")}
           </button>
         </div>
       </header>
 
       <div className="min-h-0 flex-1 overflow-auto px-6 pb-6">{renderContent()}</div>
+      {branchesOpen && (
+        <Modal title={t("deploy.branchesTitle")} onClose={() => setBranchesOpen(false)} width={520}>
+          <p className="text-[12px] leading-relaxed text-muted">{t("deploy.branchesDesc")}</p>
+          {branchErr && <ErrorBox info={branchErr} className="mt-3" />}
+          <div className="mt-3 max-h-[300px] overflow-auto rounded-lg border border-line">
+            {branches === null ? (
+              <div className="flex h-20 items-center justify-center gap-2 text-[12px] text-faint">
+                <LoaderCircle size={14} className="animate-spin" />
+                {t("deploy.branchesLoading")}
+              </div>
+            ) : branches.length === 0 ? (
+              <div className="px-4 py-6 text-center text-[12px] text-faint">
+                {t("deploy.branchesEmpty")}
+              </div>
+            ) : (
+              branches.map((b) => (
+                <div
+                  key={b.name}
+                  className="flex items-center gap-3 border-b border-line px-3 py-2 text-[12px] last:border-b-0"
+                >
+                  <GitBranch size={13} className="shrink-0 text-faint" />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-mono">{b.name}</div>
+                    {b.upstream && (
+                      <div className="truncate font-mono text-[10.5px] text-faint">→ {b.upstream}</div>
+                    )}
+                  </div>
+                  {b.current ? (
+                    <span className={`${badge} bg-accent-soft text-accent`}>{t("deploy.currentBranch")}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className={`${btn} px-2.5 py-1 text-[12px]`}
+                      disabled={branchBusy !== null}
+                      onClick={() => void switchBranch(b.name)}
+                    >
+                      {branchBusy === b.name && <LoaderCircle size={13} className="animate-spin" />}
+                      {t("deploy.switchBranch")}
+                    </button>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+          <div className="mt-4 flex justify-end">
+            <button type="button" className={btn} onClick={() => setBranchesOpen(false)}>
+              {t("common.close")}
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

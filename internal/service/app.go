@@ -72,7 +72,30 @@ func (s *AppService) OpenSite(path string) (SiteInfo, error) {
 	}
 	eng, ok := engine.Detect(abs)
 	if !ok {
-		return SiteInfo{}, errf("site.unknown", "支持 Hexo（_config.yml + package.json）、Hugo（hugo.toml/hugo.yaml）、Jekyll（_config.yml）与 Docusaurus（docusaurus.config.js / package.json）站点", "这个目录看起来不是受支持的博客")
+		return SiteInfo{}, errf("site.unknown", "支持 Hexo、Hugo、Jekyll、Docusaurus、VitePress、Astro、Eleventy 站点，或点击「手动选择引擎」打开", "这个目录看起来不是受支持的博客")
+	}
+	s.core.stopPreview()
+	s.core.mu.Lock()
+	s.core.site = &openSite{root: abs, eng: eng}
+	s.core.mu.Unlock()
+	_ = s.core.st.Update(func(st *settings.Settings) { settings.AddRecent(st, abs) })
+	return s.info()
+}
+
+func (s *AppService) openSiteWith(path string, eng engine.Engine) (SiteInfo, error) {
+	if path == "" {
+		return SiteInfo{}, errf("site.path", "", "目录为空")
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return SiteInfo{}, errf("site.path", "", "无效的目录：%v", err)
+	}
+	if resolved, err := filepath.EvalSymlinks(abs); err == nil {
+		abs = resolved
+	}
+	fi, err := os.Stat(abs)
+	if err != nil || !fi.IsDir() {
+		return SiteInfo{}, errf("site.path", "请选择一个存在的博客根目录", "目录不存在：%s", path)
 	}
 	s.core.stopPreview()
 	s.core.mu.Lock()

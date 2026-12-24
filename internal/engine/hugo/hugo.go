@@ -60,6 +60,11 @@ func isDir(p string) bool {
 	return err == nil && fi.IsDir()
 }
 
+func isFile(p string) bool {
+	fi, err := os.Stat(p)
+	return err == nil && !fi.IsDir()
+}
+
 // postsDir picks the conventional content subsection used for posts. When
 // none of the usual subsections exists but content/ already holds Markdown,
 // every content page is treated as a post (Hugo's default behaviour).
@@ -108,6 +113,13 @@ func (*Hugo) Paths(root string) engine.Paths {
 		dir := path.Join("themes", c.theme)
 		if isDir(filepath.Join(root, filepath.FromSlash(dir))) {
 			p.ThemeDir = dir
+			for _, name := range []string{"hugo.toml", "hugo.yaml", "hugo.yml", "theme.toml", "config.toml", "config.yaml"} {
+				rel := path.Join(dir, name)
+				if isFile(filepath.Join(root, filepath.FromSlash(rel))) {
+					p.ThemeConfig = rel
+					break
+				}
+			}
 		}
 	}
 	return p
@@ -146,7 +158,17 @@ func (h *Hugo) ConfigSchemas(root string) []engine.ConfigSchema {
 	if file == "" {
 		return nil
 	}
-	return []engine.ConfigSchema{siteSchema(file)}
+	out := []engine.ConfigSchema{siteSchema(file)}
+	if p := h.Paths(root); p.ThemeConfig != "" {
+		out = append(out, engine.ConfigSchema{
+			ID:       "theme",
+			Label:    "主题配置（Hugo）",
+			File:     p.ThemeConfig,
+			Groups:   []engine.FieldGroup{},
+			ReadOnly: true,
+		})
+	}
+	return out
 }
 
 // PreviewCommand runs hugo server on the loopback interface. Drafts are
@@ -235,6 +257,9 @@ func (h *Hugo) NewPost(root string, req engine.NewPostRequest) (engine.NewPostRe
 		layout = "post"
 	}
 	slug := slugify(title)
+	if custom := strings.TrimSpace(req.Slug); custom != "" {
+		slug = slugify(custom)
+	}
 	ext := ".md"
 	var rel string
 	switch layout {
@@ -244,9 +269,7 @@ func (h *Hugo) NewPost(root string, req engine.NewPostRequest) (engine.NewPostRe
 		rel = path.Join(postsDir(root), slug+ext)
 	}
 	content := h.renderArchetype(root, layout, title, date, slug)
-	if layout == "draft" {
-		content = ensureDraftFrontMatter(content)
-	}
+	content = setDraftFrontMatter(content, layout == "draft")
 	return engine.NewPostResult{Path: rel, Content: content}, nil
 }
 
@@ -285,7 +308,7 @@ func (h *Hugo) renderArchetype(root, layout, title string, date time.Time, slug 
 	return []byte(fmt.Sprintf("---\ntitle: %s\ndate: %s\ndraft: false\n---\n\n", yamlQuote(title), date.Format(time.RFC3339)))
 }
 
-func ensureDraftFrontMatter(content []byte) []byte {
+func setDraftFrontMatter(content []byte, draft bool) []byte {
 	text := string(content)
 	if !strings.HasPrefix(text, "---\n") {
 		return content
@@ -295,11 +318,23 @@ func ensureDraftFrontMatter(content []byte) []byte {
 	if i < 0 {
 		return content
 	}
-	fm := rest[:i]
-	if strings.HasPrefix(fm, "draft:") || strings.Contains(fm, "\ndraft:") {
-		return content
+	value := "false"
+	if draft {
+		value = "true"
 	}
-	return []byte("---\n" + fm + "\ndraft: true" + rest[i:])
+	lines := strings.Split(rest[:i], "\n")
+	found := false
+	for idx, line := range lines {
+		if strings.HasPrefix(strings.TrimSpace(line), "draft:") {
+			lines[idx] = "draft: " + value
+			found = true
+			break
+		}
+	}
+	if !found {
+		lines = append(lines, "draft: "+value)
+	}
+	return []byte("---\n" + strings.Join(lines, "\n") + rest[i:])
 }
 
 func splitYAMLFrontMatter(text string) (fm, body string, ok bool) {

@@ -8,10 +8,13 @@ import (
 	"testing"
 
 	"github.com/alan22333/inkdesk/internal/engine"
+	"github.com/alan22333/inkdesk/internal/engine/astro"
 	"github.com/alan22333/inkdesk/internal/engine/docusaurus"
+	"github.com/alan22333/inkdesk/internal/engine/eleventy"
 	"github.com/alan22333/inkdesk/internal/engine/hexo"
 	"github.com/alan22333/inkdesk/internal/engine/hugo"
 	"github.com/alan22333/inkdesk/internal/engine/jekyll"
+	"github.com/alan22333/inkdesk/internal/engine/vitepress"
 	"github.com/alan22333/inkdesk/internal/post"
 	"github.com/alan22333/inkdesk/internal/settings"
 )
@@ -21,6 +24,9 @@ func TestMain(m *testing.M) {
 	engine.Register(&hugo.Hugo{})
 	engine.Register(&jekyll.Jekyll{})
 	engine.Register(&docusaurus.Docusaurus{})
+	engine.Register(&vitepress.VitePress{})
+	engine.Register(&astro.Astro{})
+	engine.Register(&eleventy.Eleventy{})
 	os.Exit(m.Run())
 }
 

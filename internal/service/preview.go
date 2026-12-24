@@ -5,11 +5,14 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/alan22333/inkdesk/internal/engine"
+	"github.com/alan22333/inkdesk/internal/platform"
 	"github.com/alan22333/inkdesk/internal/runner"
 )
 
@@ -273,6 +276,63 @@ func finishJob(s *PreviewService, job, output string, exit int, start time.Time)
 	}
 	s.core.emit(EventJobDone, JobDone{Job: job, OK: res.OK, ExitCode: exit, Hint: res.Hint})
 	return res
+}
+
+// InstallDeps runs `npm install` in the site folder, streaming output. It is
+// used by the onboarding hints when a node-based engine's dependencies are
+// missing.
+func (s *PreviewService) InstallDeps() (JobResult, error) {
+	site, err := s.core.open()
+	if err != nil {
+		return JobResult{}, err
+	}
+	st := &s.core.preview
+	st.mu.Lock()
+	if st.building {
+		st.mu.Unlock()
+		return JobResult{}, errf("build.busy", "等待当前任务结束或点击「取消」", "已有任务在进行中")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	st.building, st.buildJob, st.buildAbort = true, "install", cancel
+	st.mu.Unlock()
+	defer func() {
+		cancel()
+		st.mu.Lock()
+		st.building, st.buildAbort = false, nil
+		st.mu.Unlock()
+	}()
+	npm, err := findNPM()
+	if err != nil {
+		return JobResult{}, errf("deps.npm", "安装 Node.js 后再试（https://nodejs.org）", "找不到 npm：%v", err)
+	}
+	cmd := runner.Cmd{Path: npm, Args: []string{"install"}, Dir: site.root}
+	onLine := func(l runner.Line) {
+		s.core.emit(EventJobLine, JobLine{Job: "install", Stream: l.Stream, Text: l.Text})
+	}
+	start := time.Now()
+	res, err := runner.Run(ctx, cmd, onLine)
+	if err != nil {
+		return JobResult{}, s.jobErr(ctx, "install", err)
+	}
+	return finishJob(s, "install", res.Output, res.ExitCode, start), nil
+}
+
+func findNPM() (string, error) {
+	node, err := platform.FindNode()
+	if err == nil {
+		dir := filepath.Dir(node)
+		if p, ferr := platform.FindBinary("npm", filepath.Join(dir, "npm"), filepath.Join(dir, "npm.cmd")); ferr == nil {
+			return p, nil
+		}
+	}
+	var cands []string
+	for _, d := range platform.CommonBinDirs() {
+		cands = append(cands, filepath.Join(d, "npm"), filepath.Join(d, "npm.cmd"))
+	}
+	if home, herr := os.UserHomeDir(); herr == nil && home != "" {
+		cands = append(cands, filepath.Join(home, ".nvm", "current", "bin", "npm"), filepath.Join(home, ".volta", "bin", "npm"))
+	}
+	return platform.FindBinary("npm", cands...)
 }
 
 // CancelBuild aborts the running build or deploy job.

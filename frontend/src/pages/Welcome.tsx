@@ -1,16 +1,21 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Clock3, FolderOpen, X } from "lucide-react";
+import { Clock3, FolderOpen, SlidersHorizontal, X } from "lucide-react";
 import * as AppService from "../../bindings/github.com/alan22333/inkdesk/internal/service/appservice";
 import type { RecentSite } from "../../bindings/github.com/alan22333/inkdesk/internal/service/models";
-import { openSitePath, pickAndOpenSite, showError } from "../actions";
+import { openSiteAs, openSitePath, pickAndOpenSite, showError } from "../actions";
 import { BrandMark } from "../components/BrandMark";
-import { btnPrimary } from "../lib/ui";
+import { Modal } from "../components/Modal";
+import { translateOr } from "../lib/errors";
+import { btn, btnPrimary, select } from "../lib/ui";
 
 export default function Welcome() {
   const { t } = useTranslation();
   const [recent, setRecent] = useState<RecentSite[]>([]);
   const [version, setVersion] = useState("");
+  const [engines, setEngines] = useState<string[]>([]);
+  const [manual, setManual] = useState(false);
+  const [engine, setEngine] = useState("hexo");
 
   useEffect(() => {
     let alive = true;
@@ -22,6 +27,11 @@ export default function Welcome() {
     AppService.Version()
       .then((v) => {
         if (alive) setVersion(v);
+      })
+      .catch(() => {});
+    AppService.SupportedEngines()
+      .then((list) => {
+        if (alive) setEngines(list ?? []);
       })
       .catch(() => {});
     return () => {
@@ -39,7 +49,7 @@ export default function Welcome() {
   };
 
   return (
-    <div className="flex h-screen flex-col bg-paper text-ink">
+    <div className="flex h-screen flex-col bg-paper text-ink" data-file-drop-target="true">
       <div className="h-[var(--titlebar-inset)] shrink-0" />
       <div className="flex flex-1 items-center justify-center overflow-auto p-8">
         <div className="w-full max-w-[440px] pb-10">
@@ -61,6 +71,15 @@ export default function Welcome() {
           >
             <FolderOpen size={16} />
             {t("welcome.pick")}
+          </button>
+          <p className="mt-2 text-center text-[11.5px] text-faint">{t("welcome.dropHint")}</p>
+          <button
+            type="button"
+            className="mx-auto mt-3 flex items-center gap-1.5 text-[12px] text-muted transition-colors hover:text-accent"
+            onClick={() => setManual(true)}
+          >
+            <SlidersHorizontal size={13} />
+            {t("welcome.manual")}
           </button>
 
           {recent.length > 0 && (
@@ -121,6 +140,36 @@ export default function Welcome() {
           </p>
         </div>
       </div>
+      {manual && (
+        <Modal title={t("welcome.manualTitle")} onClose={() => setManual(false)}>
+          <p className="text-[12.5px] leading-relaxed text-muted">{t("welcome.manualDesc")}</p>
+          <label className="mt-3 block">
+            <span className="mb-1 block text-[12px] text-muted">{t("welcome.engine")}</span>
+            <select value={engine} onChange={(e) => setEngine(e.target.value)} className={`${select} w-full`}>
+              {engines.map((id) => (
+                <option key={id} value={id}>
+                  {translateOr(t, `engine.${id}`, id)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="mt-4 flex justify-end gap-2">
+            <button type="button" className={btn} onClick={() => setManual(false)}>
+              {t("common.cancel")}
+            </button>
+            <button
+              type="button"
+              className={btnPrimary}
+              onClick={() => {
+                setManual(false);
+                void openSiteAs(engine);
+              }}
+            >
+              {t("welcome.pickAndOpen")}
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

@@ -389,3 +389,91 @@ input[type="radio"] {
     transform: none;
   }
 }
+
+/* ---------- Markdown extensions ---------- */
+
+.md-body .md-code-wrap {
+  margin: 0.9em 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--code-bg);
+  overflow: hidden;
+}
+.md-body .md-code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 4px 12px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--code-bg) 70%, var(--raised));
+}
+.md-body .md-code-lang {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--faint);
+  text-transform: lowercase;
+}
+.md-body .md-code-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.md-body .md-code-btn {
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 2px 7px;
+  font-size: 11px;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
+}
+.md-body .md-code-btn:hover {
+  color: var(--ink);
+  background: var(--hover);
+  border-color: var(--line);
+}
+.md-body .md-code-wrap pre {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+.md-body .md-code-wrap.is-collapsed pre {
+  max-height: 260px;
+  overflow: auto;
+}
+.md-body .mermaid {
+  margin: 0.9em 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+  overflow-x: auto;
+  text-align: center;
+}
+.md-body .mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+.md-body .mermaid.md-mermaid-error {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  text-align: left;
+  color: var(--danger);
+}
+.md-body .task-list-item {
+  list-style: none;
+}
+.md-body .task-list-item input[type="checkbox"] {
+  margin: 0 0.45em 0 -1.35em;
+  vertical-align: middle;
+}
+.md-body .footnotes {
+  font-size: 0.88em;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  margin-top: 1.6em;
+  padding-top: 0.6em;
+}

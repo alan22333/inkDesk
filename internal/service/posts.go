@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -22,6 +23,15 @@ import (
 // PostService lists, reads, saves, creates, renames and deletes posts.
 type PostService struct {
 	core *Core
+
+	searchMu    sync.Mutex
+	searchCache map[string]searchCacheEntry
+}
+
+type searchCacheEntry struct {
+	modTime int64
+	size    int64
+	body    string
 }
 
 func NewPostService(core *Core) *PostService { return &PostService{core: core} }
@@ -83,7 +93,9 @@ type SavePostRequest struct {
 // CreatePostRequest asks for a new post file.
 type CreatePostRequest struct {
 	Title  string `json:"title"`
-	Layout string `json:"layout"` // "post" (default), "draft" or "page"
+	Slug   string `json:"slug,omitempty"` // optional explicit file slug
+	Layout string `json:"layout"`         // "post" (default), "draft" or "page"
+	Date   string `json:"date,omitempty"` // optional YYYY-MM-DD HH:mm:ss; empty means now
 }
 
 // RenameRequest renames a post file inside its directory.
@@ -510,7 +522,7 @@ func (s *PostService) Create(req CreatePostRequest) (PostDetail, error) {
 	if err != nil {
 		return PostDetail{}, err
 	}
-	res, err := site.eng.NewPost(site.root, engine.NewPostRequest{Title: req.Title, Layout: req.Layout, Date: time.Now()})
+	res, err := site.eng.NewPost(site.root, newPostRequest(req))
 	if err != nil {
 		return PostDetail{}, errf("post.create", "", "无法新建文章：%v", err)
 	}
@@ -856,22 +868,36 @@ func (s *PostService) SearchBodies(query string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.searchMu.Lock()
+	if s.searchCache == nil {
+		s.searchCache = map[string]searchCacheEntry{}
+	}
+	cache := s.searchCache
+	s.searchMu.Unlock()
 	for _, sum := range list {
 		if sum.Broken != "" {
 			continue
 		}
-		raw, err := os.ReadFile(site.abs(sum.Path))
-		if err != nil {
-			continue
+		s.searchMu.Lock()
+		entry, ok := cache[sum.Path]
+		s.searchMu.Unlock()
+		if !ok || entry.modTime != sum.ModTime || entry.size != sum.Size {
+			raw, err := os.ReadFile(site.abs(sum.Path))
+			if err != nil {
+				continue
+			}
+			p, err := parsePost(site.eng, raw)
+			if err != nil {
+				continue
+			}
+			entry = searchCacheEntry{modTime: sum.ModTime, size: sum.Size, body: strings.ToLower(p.Body)}
+			s.searchMu.Lock()
+			cache[sum.Path] = entry
+			s.searchMu.Unlock()
 		}
-		p, err := parsePost(site.eng, raw)
-		if err != nil {
-			continue
-		}
-		body := strings.ToLower(p.Body)
 		match := true
 		for _, term := range terms {
-			if !strings.Contains(body, term) {
+			if !strings.Contains(entry.body, term) {
 				match = false
 				break
 			}
@@ -880,6 +906,18 @@ func (s *PostService) SearchBodies(query string) ([]string, error) {
 			out = append(out, sum.Path)
 		}
 	}
+	// Drop cache entries for files that no longer exist in the list.
+	searched := make(map[string]bool, len(list))
+	for _, sum := range list {
+		searched[sum.Path] = true
+	}
+	s.searchMu.Lock()
+	for k := range cache {
+		if !searched[k] {
+			delete(cache, k)
+		}
+	}
+	s.searchMu.Unlock()
 	return out, nil
 }
 
