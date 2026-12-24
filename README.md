@@ -13,7 +13,7 @@
   <a href="https://react.dev"><img src="https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=161616" alt="React 18"></a>
   <a href="#跨平台"><img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="macOS, Windows, Linux"></a>
   <a href="#-支持的博客引擎"><img src="https://img.shields.io/badge/Engines-Hexo%20%C2%B7%20Hugo%20%C2%B7%20Jekyll%20%C2%B7%20Docusaurus-b4432f" alt="Hexo, Hugo, Jekyll, Docusaurus"></a>
-  <a href="https://github.com/alan22333/inkDesk/releases/latest"><img src="https://img.shields.io/badge/Release-v0.1.0-b4432f?logo=github" alt="Latest release"></a>
+  <a href="https://github.com/alan22333/inkDesk/releases/latest"><img src="https://img.shields.io/badge/Release-v0.1.1-b4432f?logo=github" alt="Latest release"></a>
 </p>
 
 <p align="center">所有文件都留在你自己的电脑上，不依赖任何在线服务。</p>
@@ -43,13 +43,13 @@
 
 ### 下载安装（推荐）
 
-前往 **[GitHub Releases](https://github.com/alan22333/inkDesk/releases/latest)** 直接下载 `v0.1.0`：
+前往 **[GitHub Releases](https://github.com/alan22333/inkDesk/releases/latest)** 直接下载 `v0.1.1`：
 
 | 平台 | 下载文件 | 说明 |
 |---|---|---|
-| macOS（Apple Silicon / arm64） | [`InkDesk-0.1.0-macOS-arm64.zip`](https://github.com/alan22333/inkDesk/releases/download/v0.1.0/InkDesk-0.1.0-macOS-arm64.zip) | 解压得到 `inkdesk.app`；ad-hoc 签名、未公证，首次打开需右键「打开」或在「系统设置 → 隐私与安全性」允许 |
-| Windows 10/11（x64） | [`InkDesk-0.1.0-Windows-x64.zip`](https://github.com/alan22333/inkDesk/releases/download/v0.1.0/InkDesk-0.1.0-Windows-x64.zip) | 解压得到 exe 与 `README-Windows.txt`；未签名，首次运行需在 SmartScreen 里选「更多信息 → 仍要运行」；需要 WebView2 Runtime、Node.js 与 Git for Windows |
-| 校验值 | [`SHA256SUMS.txt`](https://github.com/alan22333/inkDesk/releases/download/v0.1.0/SHA256SUMS.txt) | 压缩包 SHA-256 |
+| macOS（Apple Silicon / arm64） | [`InkDesk-0.1.1-macOS-arm64.zip`](https://github.com/alan22333/inkDesk/releases/download/v0.1.1/InkDesk-0.1.1-macOS-arm64.zip) | 解压得到 `inkdesk.app`；ad-hoc 签名、未公证，首次打开需右键「打开」或在「系统设置 → 隐私与安全性」允许 |
+| Windows 10/11（x64） | [`InkDesk-0.1.1-Windows-x64.zip`](https://github.com/alan22333/inkDesk/releases/download/v0.1.1/InkDesk-0.1.1-Windows-x64.zip) | 解压得到 exe 与 `README-Windows.txt`；未签名，首次运行需在 SmartScreen 里选「更多信息 → 仍要运行」；需要 WebView2 Runtime、Node.js 与 Git for Windows |
+| 校验值 | [`SHA256SUMS.txt`](https://github.com/alan22333/inkDesk/releases/download/v0.1.1/SHA256SUMS.txt) | 压缩包 SHA-256 |
 
 > macOS 目前仅提供 arm64（Apple Silicon）构建；Intel Mac 与 Linux 可按下方「从源码构建」自行构建（Linux 需要 GTK4 + WebKitGTK 6.0）。详细平台差异见 [docs/platform.md](docs/platform.md)。
 
