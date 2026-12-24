@@ -10,7 +10,7 @@ import { openSitePath, showError, updateSettings } from "../actions";
 import { ErrorBox } from "../components/ErrorBox";
 import { errorInfo, type ErrorInfo } from "../lib/errors";
 import { headersToMap, mapToHeaders } from "../lib/settings";
-import { btn, btnPrimary, card, iconBtn, input } from "../lib/ui";
+import { btn, btnPrimary, card, iconBtn, input, inputBase, select } from "../lib/ui";
 import { useApp } from "../store";
 
 export default function SettingsPage() {
@@ -167,7 +167,7 @@ export default function SettingsPage() {
             <select
               value={language}
               onChange={(e) => setLanguage(e.target.value)}
-              className={`${input} w-auto min-w-[180px]`}
+              className={`${select} min-w-[180px]`}
             >
               <option value="zh">简体中文</option>
               <option value="en">English</option>
@@ -192,7 +192,7 @@ export default function SettingsPage() {
                   value={localDir}
                   onChange={(e) => setLocalDir(e.target.value)}
                   placeholder="images"
-                  className={`${input} max-w-[220px] font-mono`}
+                  className={`${inputBase} w-[220px] font-mono`}
                 />
               </label>
               <p className="text-[11.5px] leading-relaxed text-faint">
@@ -223,7 +223,7 @@ export default function SettingsPage() {
                   value={field}
                   onChange={(e) => setField(e.target.value)}
                   placeholder="file"
-                  className={`${input} max-w-[220px] font-mono`}
+                  className={`${inputBase} w-[220px] font-mono`}
                 />
               </label>
               <label className="flex items-center gap-3">
@@ -234,7 +234,7 @@ export default function SettingsPage() {
                   value={urlPath}
                   onChange={(e) => setUrlPath(e.target.value)}
                   placeholder="url"
-                  className={`${input} max-w-[220px] font-mono`}
+                  className={`${inputBase} w-[220px] font-mono`}
                 />
               </label>
               <label className="flex items-start gap-3">

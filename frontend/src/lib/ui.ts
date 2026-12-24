@@ -13,8 +13,15 @@ export const btnGhost =
 export const iconBtn =
   "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-40";
 
-export const input =
-  "w-full rounded-lg border border-line bg-raised px-2.5 py-1.5 text-[13px] text-ink outline-none transition-colors placeholder:text-faint focus:border-accent";
+// inputBase carries everything except the width so callers can size controls
+// without fighting `w-full` (Tailwind resolves conflicting utilities by
+// stylesheet order, not class order).
+export const inputBase =
+  "rounded-lg border border-line bg-raised px-2.5 py-1.5 text-[13px] text-ink outline-none transition-colors placeholder:text-faint focus:border-accent";
+
+export const input = `${inputBase} w-full`;
+
+export const select = `${inputBase} w-auto py-1 pr-7`;
 
 export const chip =
   "inline-flex items-center gap-1 rounded-full border border-line bg-raised px-2 py-0.5 text-[11px] text-muted";

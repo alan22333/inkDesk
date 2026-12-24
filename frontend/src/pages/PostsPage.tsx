@@ -28,7 +28,7 @@ import {
   type SortKey,
   type StatusFilter,
 } from "../lib/posts";
-import { badge, btn, btnDanger, btnPrimary, iconBtn, input } from "../lib/ui";
+import { badge, btn, btnDanger, btnPrimary, iconBtn, input, inputBase, select } from "../lib/ui";
 import { useApp } from "../store";
 
 const GRID = "grid-cols-[minmax(0,1fr)_132px_72px_84px_68px]";
@@ -37,7 +37,7 @@ const STATUSES: StatusFilter[] = ["all", "published", "draft", "unpublished"];
 
 const SORTS: SortKey[] = ["date_desc", "date_asc", "title", "modTime"];
 
-const selectCls = `${input} w-auto py-1 pr-7`;
+const selectCls = select;
 
 function statusBadgeClass(st: ReturnType<typeof postStatus>): string {
   if (st === "published") return "bg-ok-soft text-ok";
@@ -468,7 +468,7 @@ export default function PostsPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("posts.searchPlaceholder")}
-              className={`${input} w-[220px] pl-8`}
+              className={`${inputBase} w-[220px] pl-8`}
             />
           </div>
           <button

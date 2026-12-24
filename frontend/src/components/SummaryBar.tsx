@@ -24,7 +24,7 @@ import {
   type PostFields,
 } from "../lib/frontmatter";
 import { allCategories, allTags } from "../lib/posts";
-import { btn, btnPrimary, chip, chipAccent, input } from "../lib/ui";
+import { btn, btnPrimary, chip, chipAccent, input, inputBase, select } from "../lib/ui";
 
 type Panel = "categories" | "tags" | "date" | "description" | "extra" | null;
 
@@ -343,7 +343,7 @@ export function SummaryBar({ fields, allPosts, onChange }: SummaryBarProps) {
                 onChange={(e) =>
                   onChange({ date: e.target.value ? fromInputDate(e.target.value) : "" })
                 }
-                className={`${input} w-auto`}
+                className={`${select} min-w-[200px]`}
               />
               <button type="button" className={btn} onClick={() => onChange({ date: nowDate() })}>
                 {t("editor.now")}
@@ -414,7 +414,7 @@ export function SummaryBar({ fields, allPosts, onChange }: SummaryBarProps) {
                     setExtraErr("");
                   }}
                   placeholder={t("editor.extraKeyPlaceholder")}
-                  className={`${input} w-[150px] font-mono text-[12px]`}
+                  className={`${inputBase} w-[150px] font-mono text-[12px]`}
                 />
                 <input
                   value={newRaw}
@@ -426,7 +426,7 @@ export function SummaryBar({ fields, allPosts, onChange }: SummaryBarProps) {
                     if (e.key === "Enter") addExtra();
                   }}
                   placeholder={t("editor.extraRawPlaceholder")}
-                  className={`${input} min-w-[160px] flex-1 font-mono text-[12px]`}
+                  className={`${inputBase} min-w-[160px] flex-1 font-mono text-[12px]`}
                 />
                 <button type="button" className={btnPrimary} onClick={addExtra}>
                   <Plus size={14} />

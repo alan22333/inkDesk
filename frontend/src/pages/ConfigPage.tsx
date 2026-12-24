@@ -12,7 +12,7 @@ import type {
 import { FieldType } from "../../bindings/github.com/alan22333/inkdesk/internal/engine/models";
 import type { Field } from "../../bindings/github.com/alan22333/inkdesk/internal/engine/models";
 import { errorInfo, type ErrorInfo } from "../lib/errors";
-import { badge, btn, btnPrimary, iconBtn, input } from "../lib/ui";
+import { badge, btn, btnPrimary, iconBtn, input, inputBase, select } from "../lib/ui";
 import { useApp } from "../store";
 
 interface Pair {
@@ -113,7 +113,7 @@ function NumberControl({
         onKeyDown={(e) => {
           if (e.key === "Enter") (e.target as HTMLInputElement).blur();
         }}
-        className={`${input} w-[160px] ${invalid ? "border-danger" : ""}`}
+        className={`${inputBase} w-[160px] ${invalid ? "border-danger" : ""}`}
       />
       {invalid && <span className="text-[11px] text-danger">{t("config.numberInvalid")}</span>}
     </div>
@@ -150,7 +150,7 @@ function SelectControl({
     <select
       value={value}
       onChange={(e) => onCommit(e.target.value)}
-      className={`${input} w-auto min-w-[220px]`}
+      className={`${select} min-w-[220px]`}
     >
       {!known && <option value={value}>{value || "—"}</option>}
       {options.map((o) => (
@@ -226,7 +226,7 @@ function MapControl({
               setLocal(local.map((x, j) => (j === i ? { ...x, key: e.target.value } : x)))
             }
             onBlur={() => commit(local)}
-            className={`${input} w-[180px] font-mono text-[12px]`}
+            className={`${inputBase} w-[180px] font-mono text-[12px]`}
           />
           <input
             value={p.value}
@@ -235,7 +235,7 @@ function MapControl({
               setLocal(local.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))
             }
             onBlur={() => commit(local)}
-            className={`${input} min-w-[120px] flex-1 font-mono text-[12px]`}
+            className={`${inputBase} min-w-[120px] flex-1 font-mono text-[12px]`}
           />
           <button
             type="button"
