@@ -121,6 +121,15 @@ func main() {
 		_ = previewSvc.StopPreview()
 	})
 
+	// An optional directory argument opens that site directly, like `code .`.
+	if len(os.Args) > 1 {
+		if st, serr := os.Stat(os.Args[1]); serr == nil && st.IsDir() {
+			if _, oerr := appSvc.OpenSite(os.Args[1]); oerr != nil {
+				log.Printf("open site %q: %v", os.Args[1], oerr)
+			}
+		}
+	}
+
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}

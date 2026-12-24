@@ -1,59 +1,147 @@
-# Welcome to Your New Wails3 Project!
+# InkDesk 墨案
 
-Congratulations on generating your Wails3 application! This README will guide you through the next steps to get your project up and running.
+> 静心写作，从容发布。
 
-## Getting Started
+InkDesk 是一个开源的桌面应用，把 Hexo 等静态博客的**文章管理、配置编辑、本地预览与 Git 部署**收进同一张「书案」。所有文件都留在你自己的电脑上，不依赖任何在线服务。
 
-1. Navigate to your project directory in the terminal.
+后端用 Go（[Wails v3](https://v3.wails.io/)），前端用 React + TypeScript；内核按「引擎适配器」设计，v1 支持 Hexo，后续可扩展 Hugo、Jekyll 等。
 
-2. To run your application in development mode, use the following command:
+## 功能
 
-   ```
-   wails3 dev
-   ```
+- **文章管理**
+  - 列表：搜索标题/摘要/标签/分类，按状态（已发布 / 草稿 / 未发布）筛选，按分类层级与标签筛选，按日期 / 标题 / 修改时间排序。
+  - 新建：从 `scaffolds` 模板生成（文章 / 草稿 / 独立页面），文件名规则遵循站点的 `new_post_name`。
+  - 写作视图（全宽）：顶部摘要条（标题、分类、标签、日期、摘要、toc 开关）+「其他字段」按需展开并直接编辑原始 YAML；其余字段原样保留。
+  - 正文用 CodeMirror 6 编辑，右侧实时预览（markdown-it + KaTeX + highlight.js，对齐 `hexo-renderer-markdown-it` 的 `breaks` / `linkify` / `typographer` 配置）。可切换分栏 / 仅源码 / 仅预览。
+  - 粘贴或拖入图片即按当前图片方案保存并插入 Markdown 引用。
+  - `Cmd/Ctrl+S` 保存，停止输入 2 秒自动保存；保存状态、冲突检测（文件被外部修改时提醒重新加载）。
+  - 重命名：如果 permalink 含 `:title`，会明确警告旧 URL 将失效并对比新旧链接。
+  - 删除：移到系统回收站（或应用备份目录）。
+  - 草稿：`_drafts` 中的文件可一键移动到 `_posts` 发布。
+- **配置可视化编辑**
+  - 站点 `_config.yml` 与 NexT 主题配置：按分组表单编辑常用字段；每个字段附带原始注释作为提示；改过的字段高亮并可单独还原。
+  - 表单写入走自研的保注释 YAML 读写（`internal/yamlio`）：只改目标节点，注释、顺序与其余格式逐字节保留。
+  - 「原始 YAML」编辑器作为兜底：保存前校验语法并定位错误。
+- **本地预览与构建**
+  - 一键启动 `hexo server`（自动选空闲端口），在应用内窗口或系统浏览器打开；退出应用自动停止。
+  - 一键 `hexo generate` / 清理并生成 / `hexo deploy`，输出日志流式显示，支持取消；失败时根据输出提示常见原因（缺依赖、端口占用、YAML 错误）。
+- **Git 提交与部署**
+  - 显示分支、上游、领先/落后提交数；文件清单带增删行数，可展开查看完整 diff。
+  - 勾选文件暂存 / 取消暂存，输入或自动生成提交信息（如「新增文章：xxx」），提交并推送，也可拉取远程。
+  - 推送成功后给出站点与 Netlify 入口链接。
+  - 只做 `add / commit / push / fetch`，**绝不**强推、重置或丢弃修改；非快进、认证失败等问题只给出处理建议。
+- **图片方案（可插拔）**
+  - 本地目录（默认）：保存到 `source/images/YYYY/MM/`，插入 `/images/YYYY/MM/文件名`。
+  - 图床：兼容 PicGo 的 HTTP 上传接口（multipart 表单），可自定义字段名、请求头与返回 JSON 的取值路径，并可在设置页测试连通性。
+- **其他**
+  - 最近站点、切换博客目录、站点健康检查（Node、依赖、Git）。
+  - 中文优先，英文界面可选；深色模式跟随系统；无网络字体，离线可用。
 
-   This will start your application and enable hot-reloading for both frontend and backend changes.
+## 安装与构建
 
-3. To build your application for production, use:
+### 直接使用打包好的应用
 
-   ```
-   wails3 build
-   ```
+`bin/inkdesk.app` 是 macOS 应用包（ad-hoc 签名，首次打开需在「系统设置 → 隐私与安全性」里允许）。也可以从终端直接打开某个博客：
 
-   This will create a production-ready executable in the `build` directory.
+```sh
+bin/inkdesk /path/to/your-blog
+# 或
+open -a bin/inkdesk.app --args /path/to/your-blog
+```
 
-## Exploring Wails3 Features
+### 从源码构建
 
-Now that you have your project set up, it's time to explore the features that Wails3 offers:
+前置要求：
 
-1. **Check out the examples**: The best way to learn is by example. Visit the `examples` directory in the `v3/examples` directory to see various sample applications.
+- Go 1.26+（Wails v3.1.0 的要求；若本机 Go 较旧，执行 `go env -w GOTOOLCHAIN=auto` 让 Go 自动获取）
+- Node.js 20+ 与 npm
+- Wails v3 CLI：`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`
+- 确保 `wails3` 解析到 v3.1.0（`wails3 version`），例如把 `$(go env GOPATH)/bin` 放到 `PATH` 前面；旧版 alpha 的生成结果和任务参数不兼容。
+- 可选：`go-task`（`brew install go-task`），Taskfile 任务会用到
 
-2. **Run an example**: To run any of the examples, navigate to the example's directory and use:
+```sh
+npm --prefix frontend install
+wails3 generate bindings -ts -i   # 生成 frontend/bindings（不入库）
+wails3 dev                        # 开发模式（热重载）
+wails3 build                      # 产物：bin/inkdesk
+wails3 package                    # 产物：bin/inkdesk.app
+```
 
-   ```
-   go run .
-   ```
+> `frontend/bindings` 由 `wails3 generate bindings -ts -i` 生成并已加入 `.gitignore`；`wails3 build` 也会自动重新生成。
 
-   Note: Some examples may be under development during the alpha phase.
+## 使用
 
-3. **Explore the documentation**: Visit the [Wails3 documentation](https://v3.wails.io/) for in-depth guides and API references.
+1. 启动 InkDesk，点击「选择博客目录」，选中 Hexo 博客根目录（含 `package.json` 里有 `hexo` 依赖、且有 `_config.yml`）。
+2. 左侧窄导航切换：**文章 / 站点配置 / 主题配置 / 预览 / 部署 / 设置**。
+3. 点击文章进入全宽写作视图，左上角返回列表；顶部「去部署」会先保存再跳到部署页。
+4. 部署页：勾选更改 → 暂存 → 提交 → 推送。若仓库连了 Netlify，推送后会自动重新构建。
 
-4. **Join the community**: Have questions or want to share your progress? Join the [Wails Discord](https://discord.gg/JDdSxwjhGf) or visit the [Wails discussions on GitHub](https://github.com/wailsapp/wails/discussions).
+## 数据安全
 
-## Project Structure
+- 所有写文件操作都是「先备份 → 写临时文件 → 原子替换」。被覆盖的旧文件保存在
+  `~/Library/Application Support/InkDesk/backups/<站点哈希>/<原相对路径目录>/<时间戳>-<文件名>`（同一目录下最多保留最近 40 份）。
+- 删除文章优先移到系统回收站；跨卷或不可用时退回到应用备份目录。
+- 所有命令直接执行，不经过 shell；前端传入的路径都限定在站点根目录内。
+- Git 只提供 状态 / diff / 暂存 / 取消暂存 / 提交 / 推送 / 拉取。
+- 预览服务随应用退出自动终止。
 
-Take a moment to familiarize yourself with your project structure:
+## 支持的博客引擎
 
-- `frontend/`: Contains your frontend code (HTML, CSS, JavaScript/TypeScript)
-- `main.go`: The entry point of your Go backend
-- `app.go`: Define your application structure and methods here
-- `wails.json`: Configuration file for your Wails project
+| 引擎 | 状态 | 说明 |
+|---|---|---|
+| Hexo | v1 支持 | 站点配置表单 + NexT 主题表单（未覆盖的字段走原始 YAML）；复刻 `hexo new`、slugize、permalink 计算 |
+| Hugo / Jekyll | 规划中 | 配置为 TOML / YAML，只需实现 `engine.Engine` 接口 |
+| VitePress / Astro / VuePress | 规划中 | 配置为 JS/TS，可先只提供文章管理与 Git 部署 |
 
-## Next Steps
+新增引擎见 [docs/adapters.md](docs/adapters.md)。
 
-1. Modify the frontend in the `frontend/` directory to create your desired UI.
-2. Add backend functionality in `main.go`.
-3. Use `wails3 dev` to see your changes in real-time.
-4. When ready, build your application with `wails3 build`.
+## 开发
 
-Happy coding with Wails3! If you encounter any issues or have questions, don't hesitate to consult the documentation or reach out to the Wails community.
+```
+inkdesk/
+├── main.go                  # Wails 应用入口、窗口、服务注册、事件注册
+├── internal/
+│   ├── engine/              # 引擎接口 + 注册表；hexo/ 是 Hexo 适配器
+│   ├── post/                # 文章模型与 Front Matter 解析/序列化（只改变化的字段）
+│   ├── yamlio/              # 保注释的 YAML 节点级读写
+│   ├── runner/              # 命令执行器（流式输出、取消、进程组、输出上限）
+│   ├── git/                 # git 状态 / diff / 暂存 / 提交 / 推送 / 拉取
+│   ├── image/               # 图片保存：本地目录 / HTTP 图床
+│   ├── settings/            # 应用设置（最近站点、图片方案、语言）
+│   └── service/             # 暴露给前端的服务（App/Post/Config/Preview/Deploy/Image）
+├── frontend/
+│   ├── src/pages/           # 文章列表、写作视图、配置、预览、部署、设置
+│   ├── src/components/      # 摘要条、CodeMirror 封装、Markdown 预览、Modal、Toast…
+│   ├── src/lib/             # 纯函数（筛选排序、Front Matter 辅助、提交信息建议、错误解析）
+│   ├── src/locales/         # 中英文文案
+│   └── bindings/            # 自动生成，勿手改
+├── build/                   # Wails 打包资源（图标、plist、Taskfile）
+└── docs/                    # 设计文档与适配器开发指南
+```
+
+测试：
+
+```sh
+go test ./...                                   # 内核 + 服务层单元测试（不需要 Node）
+cd frontend && npm test && npm run typecheck    # 前端纯逻辑测试 + 类型检查
+
+# 可选：对「真实博客的副本」跑服务层端到端（构建、预览、提交、推送）
+INKDESK_E2E_DIR=~/dev/inkdesk-e2e/verify go test ./internal/service -run TestE2ECopy -v
+```
+
+`TestE2ECopy` 需要按 `internal/service/e2e_test.go` 顶部注释准备副本目录（`my-blog` + `origin.git`，`node_modules` 可用软链接）。测试绝不触碰真实博客。
+
+## 已知限制
+
+- v1 只支持 Hexo；主题表单只覆盖 NexT，其余主题只能看到站点配置（主题配置表单缺失时会提示）。
+- 图片的 HTTP 请求头（可能含密钥）目前明文保存在应用设置文件（仅本机），尚未接入系统钥匙串。
+- Markdown 预览未内置 `markdown-it-attrs`、脚注等扩展插件；正文渲染以 KaTeX、代码高亮和常用语法为准。
+- 不提供自动合并/变基：远端有新提交时，请先在终端 `git pull`。
+
+## 许可
+
+[MIT](LICENSE)
+
+---
+
+**English (short):** InkDesk is an open-source desktop app (Wails v3 + Go + React) for managing Hexo blogs: post list and a focused writing view with live Markdown/KaTeX preview, comment-preserving visual editing of `_config.yml` and the NexT theme config, one-click local preview/build, pluggable image storage (local folder or PicGo-compatible HTTP upload), and safe Git commit & push. Your files never leave your computer. See the sections above for build steps (`wails3 build` / `wails3 package`).

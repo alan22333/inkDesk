@@ -1,24 +1,46 @@
 {
-  "name": "react-ts-latest",
+  "name": "inkdesk",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build:dev": "tsc && vite build --minify false --mode development",
     "build": "tsc && vite build --mode production",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/lang-yaml": "^6.1.4",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.4",
+    "@lezer/highlight": "^1.2.5",
+    "@renbaoshuo/markdown-it-katex": "^2.0.2",
+    "@tailwindcss/vite": "^4.3.5",
     "@wailsio/runtime": "3.1.0",
+    "highlight.js": "^11.13.0",
+    "i18next": "^27.2.16",
+    "katex": "^0.19.1",
+    "lucide-react": "^1.96.0",
+    "markdown-it": "^15.2.1",
     "react": "^18.2.0",
-    "react-dom": "^18.2.0"
+    "react-dom": "^18.2.0",
+    "react-i18next": "^18.0.4",
+    "tailwindcss": "^4.3.5",
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
+    "@types/markdown-it": "^14.2.0",
     "@types/react": "^18.2.43",
     "@types/react-dom": "^18.2.17",
     "@vitejs/plugin-react": "^6.0.0",
     "typescript": "^5.2.2",
-    "vite": "^8.2.4"
+    "vite": "^8.2.4",
+    "vitest": "^5.1.2"
   }
 }

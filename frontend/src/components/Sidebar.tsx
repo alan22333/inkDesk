@@ -1,0 +1,70 @@
+import { useTranslation } from "react-i18next";
+import {
+  FileText,
+  FolderOpen,
+  GitBranch,
+  MonitorPlay,
+  Palette,
+  Settings,
+  SlidersHorizontal,
+  type LucideIcon,
+} from "lucide-react";
+import { pickAndOpenSite } from "../actions";
+import { useApp, type View } from "../store";
+
+const NAV: { view: View; icon: LucideIcon; key: string }[] = [
+  { view: "posts", icon: FileText, key: "nav.posts" },
+  { view: "siteConfig", icon: SlidersHorizontal, key: "nav.siteConfig" },
+  { view: "themeConfig", icon: Palette, key: "nav.themeConfig" },
+  { view: "preview", icon: MonitorPlay, key: "nav.preview" },
+  { view: "deploy", icon: GitBranch, key: "nav.deploy" },
+  { view: "settings", icon: Settings, key: "nav.settings" },
+];
+
+export function Sidebar() {
+  const { t } = useTranslation();
+  const view = useApp((s) => s.view);
+  const go = useApp((s) => s.go);
+  const site = useApp((s) => s.site);
+
+  return (
+    <aside className="flex w-[72px] shrink-0 flex-col items-center border-r border-line bg-raised pb-3 pt-11">
+      <div
+        className="ink-logo flex h-10 w-10 select-none items-center justify-center rounded-xl bg-accent text-[20px] font-bold text-white shadow-sm"
+        title={site?.name ?? "InkDesk"}
+      >
+        墨
+      </div>
+      <nav className="mt-5 flex flex-1 flex-col items-center gap-1">
+        {NAV.map((item) => {
+          const Icon = item.icon;
+          const active = view === item.view;
+          return (
+            <button
+              key={item.view}
+              type="button"
+              title={t(item.key)}
+              onClick={() => go(item.view)}
+              className={`flex w-[60px] flex-col items-center gap-1.5 rounded-xl py-2 text-[10.5px] leading-none transition-colors ${
+                active
+                  ? "bg-accent-soft text-accent"
+                  : "text-muted hover:bg-hover hover:text-ink"
+              }`}
+            >
+              <Icon size={19} strokeWidth={1.8} />
+              <span>{t(item.key)}</span>
+            </button>
+          );
+        })}
+      </nav>
+      <button
+        type="button"
+        title={t("nav.switchSite")}
+        onClick={() => void pickAndOpenSite()}
+        className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink"
+      >
+        <FolderOpen size={18} strokeWidth={1.8} />
+      </button>
+    </aside>
+  );
+}

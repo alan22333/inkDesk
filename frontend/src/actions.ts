@@ -1,0 +1,69 @@
+import * as AppService from "../bindings/github.com/alan22333/inkdesk/internal/service/appservice";
+import type { ImageSettings } from "../bindings/github.com/alan22333/inkdesk/internal/settings/models";
+import i18n from "./i18n";
+import { errorInfo } from "./lib/errors";
+import { useApp } from "./store";
+
+export async function bootstrap(): Promise<void> {
+  const st = useApp.getState();
+  try {
+    const settings = await AppService.GetSettings();
+    st.setSettings(settings);
+    if (settings.language && settings.language !== i18n.language) {
+      await i18n.changeLanguage(settings.language);
+    }
+  } catch {
+    // Settings are optional; defaults work fine.
+  }
+  try {
+    const site = await AppService.CurrentSite();
+    if (site) useApp.getState().setSite(site);
+  } catch {
+    // Nothing restored; the welcome screen takes over.
+  }
+  useApp.getState().setBooted(true);
+}
+
+export async function openSitePath(path: string): Promise<boolean> {
+  try {
+    const info = await AppService.OpenSite(path);
+    useApp.getState().setSite(info);
+    useApp.getState().go("posts");
+    return true;
+  } catch (e) {
+    showError(e);
+    return false;
+  }
+}
+
+export async function pickAndOpenSite(): Promise<boolean> {
+  try {
+    const dir = await AppService.PickFolder();
+    if (!dir) return false;
+    return await openSitePath(dir);
+  } catch (e) {
+    showError(e);
+    return false;
+  }
+}
+
+export async function closeSite(): Promise<void> {
+  try {
+    await AppService.CloseSite();
+  } catch {
+    // Closing is best-effort; the UI forgets the site either way.
+  }
+  useApp.getState().setSite(null);
+}
+
+export async function updateSettings(img: ImageSettings, language: string): Promise<void> {
+  await AppService.UpdateSettings(img, language);
+  const settings = await AppService.GetSettings();
+  useApp.getState().setSettings(settings);
+  await i18n.changeLanguage(language || "zh");
+}
+
+export function showError(e: unknown): void {
+  const info = errorInfo(e);
+  useApp.getState().toast("error", info.message, info.hint || undefined);
+}
