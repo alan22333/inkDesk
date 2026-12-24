@@ -151,18 +151,25 @@ func (s *AppService) GetSettings() settings.Settings {
 	return s.core.st.Get()
 }
 
-// UpdateSettings stores the image provider settings and the UI language.
-func (s *AppService) UpdateSettings(img settings.ImageSettings, language string) error {
+// UpdateSettings stores the image provider settings, the UI language and the
+// appearance mode. Empty language/appearance keep the current value.
+func (s *AppService) UpdateSettings(img settings.ImageSettings, language string, appearance string) error {
 	if img.Provider != "local" && img.Provider != "http" {
 		return errf("settings.provider", "", "未知的图片方案：%q", img.Provider)
 	}
 	if language != "zh" && language != "en" && language != "" {
 		return errf("settings.language", "", "未知的语言：%q", language)
 	}
+	if appearance != "system" && appearance != "light" && appearance != "dark" && appearance != "" {
+		return errf("settings.appearance", "", "未知的外观模式：%q", appearance)
+	}
 	err := s.core.st.Update(func(st *settings.Settings) {
 		st.Image = img
 		if language != "" {
 			st.Language = language
+		}
+		if appearance != "" {
+			st.Appearance = appearance
 		}
 	})
 	if err != nil {

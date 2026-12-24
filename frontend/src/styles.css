@@ -1,59 +1,45 @@
 @import "tailwindcss";
 
+/*
+ * Paper-and-ink palette. `light-dark()` picks the pair from the used
+ * color-scheme, so the default follows the system while an explicit
+ * `data-appearance` on <html> can force light or dark. Native controls and
+ * scrollbars follow the same color-scheme as well.
+ */
 :root {
-  color-scheme: light;
-  --paper: #f6f2ea;
-  --raised: #fdfbf6;
-  --hover: #efe9dd;
-  --ink: #26221c;
-  --muted: #6d665a;
-  --faint: #a49a8a;
-  --line: #e3dccf;
-  --accent: #b4432f;
-  --accent-soft: #f5e4de;
-  --ok: #2f7d4f;
-  --ok-soft: #e1f0e5;
-  --warn: #946318;
-  --warn-soft: #f6ecd6;
-  --danger: #b3362b;
-  --danger-soft: #f7e0dc;
-  --selection: #e6c9bd;
-  --code-bg: #efeae0;
-  --code-comment: #8a8274;
-  --code-keyword: #a23d2c;
-  --code-string: #3f7a4f;
-  --code-number: #946011;
-  --code-title: #3a5f8a;
-  --code-attr: #75488a;
+  color-scheme: light dark;
+  --paper: light-dark(#f7f3ec, #15161a);
+  --raised: light-dark(#fffdf8, #1d1e23);
+  --hover: light-dark(#f0eadf, #27282f);
+  --ink: light-dark(#26221c, #ece7dc);
+  --muted: light-dark(#6a6357, #a8a092);
+  --faint: light-dark(#8f8676, #7d766a);
+  --line: light-dark(#e4ddd1, #2f3037);
+  --accent: light-dark(#b4432f, #e0704f);
+  --accent-soft: light-dark(#f6e6e0, #3a2420);
+  --on-accent: light-dark(#fffdf8, #1e130e);
+  --ok: light-dark(#2f7d4f, #6cc08b);
+  --ok-soft: light-dark(#e3f1e7, #1b3024);
+  --warn: light-dark(#8c5d14, #d9a94e);
+  --warn-soft: light-dark(#f7edd7, #33291a);
+  --danger: light-dark(#b3362b, #e07368);
+  --danger-soft: light-dark(#f8e2de, #3a211f);
+  --on-danger: light-dark(#fffdf8, #1d1311);
+  --selection: light-dark(#e8cdc1, #4a3a31);
+  --code-bg: light-dark(#f0ebe1, #23242a);
+  --code-comment: light-dark(#857d6f, #86827a);
+  --code-keyword: light-dark(#a23d2c, #e08264);
+  --code-string: light-dark(#3f7a4f, #8fc08f);
+  --code-number: light-dark(#946011, #d9a95e);
+  --code-title: light-dark(#3a5f8a, #8fb0d9);
+  --code-attr: light-dark(#75488a, #b99bd9);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --paper: #15161a;
-    --raised: #1d1e23;
-    --hover: #26272d;
-    --ink: #e9e4d9;
-    --muted: #a59d8f;
-    --faint: #6f695e;
-    --line: #2e2f36;
-    --accent: #e0704f;
-    --accent-soft: #3a2420;
-    --ok: #6cc08b;
-    --ok-soft: #1c3125;
-    --warn: #d9a94e;
-    --warn-soft: #33291a;
-    --danger: #e07368;
-    --danger-soft: #3a211f;
-    --selection: #4a3a31;
-    --code-bg: #23242a;
-    --code-comment: #807c72;
-    --code-keyword: #e08264;
-    --code-string: #8fc08f;
-    --code-number: #d9a95e;
-    --code-title: #8fb0d9;
-    --code-attr: #b99bd9;
-  }
+:root[data-appearance="light"] {
+  color-scheme: light;
+}
+:root[data-appearance="dark"] {
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -66,6 +52,8 @@
   --color-line: var(--line);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-on-danger: var(--on-danger);
   --color-ok: var(--ok);
   --color-ok-soft: var(--ok-soft);
   --color-warn: var(--warn);
@@ -94,11 +82,22 @@ body {
   font-family: var(--font-sans);
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
   overflow: hidden;
 }
 
 ::selection {
   background: var(--selection);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--accent);
+}
+
+:where(button, a, [role="switch"]):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  outline-offset: 2px;
 }
 
 ::-webkit-scrollbar {
@@ -109,13 +108,13 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--line);
+  background: color-mix(in srgb, var(--faint) 42%, transparent);
   border-radius: 5px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background-color: var(--faint);
+  background-color: color-mix(in srgb, var(--faint) 75%, transparent);
 }
 
 /* ---------- CodeMirror ---------- */
@@ -363,10 +362,6 @@ body {
 }
 
 /* ---------- Misc ---------- */
-
-.ink-logo {
-  font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
-}
 
 .fade-in {
   animation: fade-in 0.14s ease-out;

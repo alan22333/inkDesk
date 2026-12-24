@@ -12,11 +12,12 @@ import { useTranslation } from "react-i18next";
 import {
   ArrowLeft,
   Check,
+  CircleArrowUp,
   Code,
   Columns2,
   Eye,
   LoaderCircle,
-  Send,
+  Rocket,
   TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
@@ -403,7 +404,7 @@ export default function EditorPage({ path }: { path: string }) {
               {publishing ? (
                 <LoaderCircle size={14} className="animate-spin" />
               ) : (
-                <Send size={14} />
+                <CircleArrowUp size={15} />
               )}
               {t("editor.publishDraft")}
             </button>
@@ -414,7 +415,7 @@ export default function EditorPage({ path }: { path: string }) {
             title={t("editor.goDeploy")}
             onClick={() => void goDeploy()}
           >
-            <Send size={14} />
+            <Rocket size={14} />
             {t("editor.deploy")}
           </button>
         </div>

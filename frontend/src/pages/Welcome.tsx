@@ -4,6 +4,7 @@ import { Clock3, FolderOpen, X } from "lucide-react";
 import * as AppService from "../../bindings/github.com/alan22333/inkdesk/internal/service/appservice";
 import type { RecentSite } from "../../bindings/github.com/alan22333/inkdesk/internal/service/models";
 import { openSitePath, pickAndOpenSite, showError } from "../actions";
+import { BrandMark } from "../components/BrandMark";
 import { btnPrimary } from "../lib/ui";
 
 export default function Welcome() {
@@ -43,9 +44,7 @@ export default function Welcome() {
       <div className="flex flex-1 items-center justify-center overflow-auto p-8">
         <div className="w-full max-w-[440px] pb-10">
           <div className="mb-10 text-center">
-            <div className="ink-logo mx-auto mb-4 flex h-16 w-16 select-none items-center justify-center rounded-2xl bg-accent text-[34px] font-bold text-white shadow-md">
-              墨
-            </div>
+            <BrandMark size={64} className="mx-auto mb-4 drop-shadow-md" />
             <h1 className="text-[24px] font-semibold tracking-wide">
               InkDesk <span className="text-[18px] font-normal text-muted">墨案</span>
             </h1>

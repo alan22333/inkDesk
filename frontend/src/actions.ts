@@ -1,6 +1,7 @@
 import * as AppService from "../bindings/github.com/alan22333/inkdesk/internal/service/appservice";
 import type { ImageSettings } from "../bindings/github.com/alan22333/inkdesk/internal/settings/models";
 import i18n from "./i18n";
+import { applyAppearance } from "./lib/appearance";
 import { errorInfo } from "./lib/errors";
 import { useApp } from "./store";
 
@@ -9,6 +10,7 @@ export async function bootstrap(): Promise<void> {
   try {
     const settings = await AppService.GetSettings();
     st.setSettings(settings);
+    applyAppearance(settings.appearance);
     if (settings.language && settings.language !== i18n.language) {
       await i18n.changeLanguage(settings.language);
     }
@@ -56,11 +58,16 @@ export async function closeSite(): Promise<void> {
   useApp.getState().setSite(null);
 }
 
-export async function updateSettings(img: ImageSettings, language: string): Promise<void> {
-  await AppService.UpdateSettings(img, language);
+export async function updateSettings(
+  img: ImageSettings,
+  language: string,
+  appearance: string
+): Promise<void> {
+  await AppService.UpdateSettings(img, language, appearance);
   const settings = await AppService.GetSettings();
   useApp.getState().setSettings(settings);
-  await i18n.changeLanguage(language || "zh");
+  applyAppearance(settings.appearance);
+  await i18n.changeLanguage(settings.language || "zh");
 }
 
 export function showError(e: unknown): void {

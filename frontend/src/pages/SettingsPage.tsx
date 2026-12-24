@@ -1,17 +1,49 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Clock3, FolderOpen, LoaderCircle, RefreshCw, Upload, X } from "lucide-react";
+import {
+  Clock3,
+  CloudUpload,
+  FolderOpen,
+  FolderRoot,
+  HardDrive,
+  Image as ImageIcon,
+  Languages,
+  LoaderCircle,
+  Monitor,
+  Moon,
+  RefreshCw,
+  Sun,
+  Upload,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import * as AppService from "../../bindings/github.com/alan22333/inkdesk/internal/service/appservice";
 import * as ImageService from "../../bindings/github.com/alan22333/inkdesk/internal/service/imageservice";
 import type { RecentSite } from "../../bindings/github.com/alan22333/inkdesk/internal/service/models";
 import type { ImageSettings } from "../../bindings/github.com/alan22333/inkdesk/internal/settings/models";
 import type { Stored } from "../../bindings/github.com/alan22333/inkdesk/internal/image/models";
 import { openSitePath, showError, updateSettings } from "../actions";
+import { applyAppearance } from "../lib/appearance";
 import { ErrorBox } from "../components/ErrorBox";
 import { errorInfo, type ErrorInfo } from "../lib/errors";
 import { headersToMap, mapToHeaders } from "../lib/settings";
 import { btn, btnPrimary, card, iconBtn, input, inputBase, select } from "../lib/ui";
 import { useApp } from "../store";
+
+const APPEARANCES: { value: string; key: string; icon: LucideIcon }[] = [
+  { value: "system", key: "settings.appearance.system", icon: Monitor },
+  { value: "light", key: "settings.appearance.light", icon: Sun },
+  { value: "dark", key: "settings.appearance.dark", icon: Moon },
+];
+
+function SectionTitle({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
+  return (
+    <div className="flex items-center gap-2 text-[13px] font-semibold">
+      <Icon size={15} className="text-accent" strokeWidth={1.9} />
+      {children}
+    </div>
+  );
+}
 
 export default function SettingsPage() {
   const { t } = useTranslation();
@@ -20,6 +52,7 @@ export default function SettingsPage() {
   const toast = useApp((s) => s.toast);
 
   const [language, setLanguage] = useState("zh");
+  const [appearance, setAppearance] = useState("system");
   const [provider, setProvider] = useState("local");
   const [localDir, setLocalDir] = useState("images");
   const [endpoint, setEndpoint] = useState("");
@@ -41,6 +74,7 @@ export default function SettingsPage() {
   useEffect(() => {
     if (!settings) return;
     setLanguage(settings.language || "zh");
+    setAppearance(settings.appearance || "system");
     const sig = JSON.stringify([
       settings.image.provider,
       settings.image.localDir,
@@ -62,7 +96,19 @@ export default function SettingsPage() {
     setErr(null);
     try {
       // Persist the saved image settings with the new language right away.
-      await updateSettings(settings.image, next);
+      await updateSettings(settings.image, next, appearance);
+    } catch (e) {
+      setErr(errorInfo(e));
+    }
+  };
+
+  const changeAppearance = async (next: string) => {
+    setAppearance(next);
+    applyAppearance(next);
+    if (!settings) return;
+    setErr(null);
+    try {
+      await updateSettings(settings.image, language, next);
     } catch (e) {
       setErr(errorInfo(e));
     }
@@ -94,7 +140,7 @@ export default function SettingsPage() {
         urlPath: urlPath.trim() || "url",
       },
     };
-    await updateSettings(img, language);
+    await updateSettings(img, language, appearance);
     if (notify) toast("info", t("settings.saved"));
   };
 
@@ -137,26 +183,38 @@ export default function SettingsPage() {
     }
   };
 
-  const providerCard = (value: "local" | "http", title: string, desc: string) => (
-    <label
-      className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition-colors ${
-        provider === value ? "border-accent bg-accent-soft/40" : "border-line hover:bg-hover"
-      }`}
-    >
-      <input
-        type="radio"
-        name="image-provider"
-        checked={provider === value}
-        onChange={() => setProvider(value)}
-        style={{ accentColor: "var(--accent)" }}
-        className="mt-1"
-      />
-      <div className="min-w-0">
-        <div className="text-[13px] font-medium">{title}</div>
-        <div className="mt-0.5 text-[11.5px] leading-relaxed text-muted">{desc}</div>
-      </div>
-    </label>
-  );
+  const providerCard = (
+    value: "local" | "http",
+    icon: LucideIcon,
+    title: string,
+    desc: string
+  ) => {
+    const Icon = icon;
+    return (
+      <label
+        className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors ${
+          provider === value ? "border-accent bg-accent-soft/40" : "border-line hover:bg-hover"
+        }`}
+      >
+        <input
+          type="radio"
+          name="image-provider"
+          checked={provider === value}
+          onChange={() => setProvider(value)}
+          className="mt-1"
+        />
+        <Icon
+          size={18}
+          strokeWidth={1.8}
+          className={`mt-0.5 shrink-0 ${provider === value ? "text-accent" : "text-muted"}`}
+        />
+        <div className="min-w-0">
+          <div className="text-[13px] font-medium">{title}</div>
+          <div className="mt-0.5 text-[11.5px] leading-relaxed text-muted">{desc}</div>
+        </div>
+      </label>
+    );
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -181,7 +239,45 @@ export default function SettingsPage() {
         <section className={`${card} mb-4 p-4`}>
           <div className="flex items-start gap-4">
             <div className="w-[240px] shrink-0">
-              <div className="text-[13px] font-medium">{t("settings.language")}</div>
+              <SectionTitle icon={Sun}>{t("settings.appearance")}</SectionTitle>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
+                {t("settings.appearanceDesc")}
+              </p>
+            </div>
+            <div
+              className="inline-flex items-center gap-0.5 rounded-lg border border-line bg-paper p-0.5"
+              role="radiogroup"
+              aria-label={t("settings.appearance")}
+            >
+              {APPEARANCES.map((o) => {
+                const Icon = o.icon;
+                const active = appearance === o.value;
+                return (
+                  <button
+                    key={o.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => void changeAppearance(o.value)}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] transition-colors ${
+                      active
+                        ? "bg-accent-soft font-medium text-accent"
+                        : "text-muted hover:text-ink"
+                    }`}
+                  >
+                    <Icon size={14} />
+                    {t(o.key)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        <section className={`${card} mb-4 p-4`}>
+          <div className="flex items-start gap-4">
+            <div className="w-[240px] shrink-0">
+              <SectionTitle icon={Languages}>{t("settings.language")}</SectionTitle>
               <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
                 {t("settings.languageDesc")}
               </p>
@@ -198,10 +294,22 @@ export default function SettingsPage() {
         </section>
 
         <section className={`${card} mb-4 p-4`}>
-          <div className="mb-3 text-[13px] font-semibold">{t("settings.imageTitle")}</div>
+          <div className="mb-3">
+            <SectionTitle icon={ImageIcon}>{t("settings.imageTitle")}</SectionTitle>
+          </div>
           <div className="mb-4 grid grid-cols-2 gap-3">
-            {providerCard("local", t("settings.provider.local"), t("settings.provider.localDesc"))}
-            {providerCard("http", t("settings.provider.http"), t("settings.provider.httpDesc"))}
+            {providerCard(
+              "local",
+              HardDrive,
+              t("settings.provider.local"),
+              t("settings.provider.localDesc")
+            )}
+            {providerCard(
+              "http",
+              CloudUpload,
+              t("settings.provider.http"),
+              t("settings.provider.httpDesc")
+            )}
           </div>
 
           {provider === "local" ? (
@@ -302,7 +410,9 @@ export default function SettingsPage() {
 
         {site && (
           <section className={`${card} mb-4 p-4`}>
-            <div className="mb-3 text-[13px] font-semibold">{t("settings.siteTitle")}</div>
+            <div className="mb-3">
+              <SectionTitle icon={FolderRoot}>{t("settings.siteTitle")}</SectionTitle>
+            </div>
             <div className="grid grid-cols-[140px_minmax(0,1fr)] gap-y-1.5 text-[12px]">
               <span className="text-muted">{t("settings.siteRoot")}</span>
               <span className="select-text break-all font-mono">{site.root}</span>
@@ -322,6 +432,7 @@ export default function SettingsPage() {
 
         <section className={`${card} mb-4`}>
           <div className="flex items-center gap-2 border-b border-line px-4 py-2">
+            <Clock3 size={14} className="text-accent" strokeWidth={1.9} />
             <span className="text-[12px] font-medium text-muted">
               {t("settings.recentTitle")}
             </span>

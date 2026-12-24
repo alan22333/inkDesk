@@ -14,7 +14,7 @@
 |---|---|---|
 | 桌面框架 | Wails v3.1.0（Go + WebView） | Go 后端；绑定自动生成 TS；单二进制 + `.app` |
 | 前端 | React 18 + TypeScript + Vite | 生态成熟；CodeMirror 6 / markdown-it / KaTeX 对齐博客栈 |
-| 状态 / 样式 / i18n | zustand / Tailwind CSS v4 / react-i18next | 轻量；CSS 变量做纸墨主题与深色模式 |
+| 状态 / 样式 / i18n | zustand / Tailwind CSS v4 / react-i18next | 轻量；CSS `light-dark()` 变量做纸墨主题，浅色 / 深色 / 跟随系统可切换 |
 | YAML | gopkg.in/yaml.v3（Node API） | 保注释的节点级编辑 |
 | Git | 调用系统 `git` | 与用户现有凭证、SSH、配置完全兼容；`go-git` 认证场景问题多 |
 | 密钥 | 暂存于应用设置文件（钥匙串留待后续） | v1 简化 |
@@ -75,7 +75,7 @@ engine.Engine 接口 ── hexo（v1） / hugo（规划） / jekyll（规划）
 
 ### 6. 图片（`internal/image`）
 
-`image.Save(data, filename, Target, now)`：本地模式保存到 `<source>/<localDir>/YYYY/MM/<清洗后的文件名>`（重名加 `-1/-2`，扩展名按内容嗅探），URL 为 `/<localDir>/YYYY/MM/name`；HTTP 模式 POST multipart（字段名、额外 header 可配），从 JSON 用点路径（如 `data.url`）取 URL。设置页的 `TestUpload` 用 1×1 PNG 验证连通性。
+`image.Save(data, filename, Target, now)`：本地模式保存到 `<source>/<localDir>/YYYY/MM/<清洗后的文件名>`（重名加 `-1/-2`，扩展名按内容嗅探），URL 为 `/<localDir>/YYYY/MM/name`；HTTP 模式 POST multipart（字段名、额外 header 可配），从 JSON 用点路径（如 `data.url`）取 URL。设置页的 `TestUpload` 用 1×1 PNG 验证连通性。`ImageService.ReadImage` 把站内相对路径（先去 `source/` 再找 `public/`，大小上限 20MB，按内容嗅探 MIME）读成 data URL，供写作视图预览本地图片。
 
 ### 6.5 文章、草稿与独立页面
 
@@ -103,14 +103,15 @@ engine.Engine 接口 ── hexo（v1） / hugo（规划） / jekyll（规划）
 - **部署页**：分支/上游/领先落后徽标；文件表（状态字母徽标、已暂存/部分已暂存、+/- 行数、展开 diff 按行着色）；勾选后暂存/取消暂存/全部暂存；提交信息自动建议（`suggestCommitMessage` 纯函数：新增/更新/删除文章、站点/主题配置、其他文件）；推送成功展示 git 输出与站点/Netlify 链接；错误带 hint 横幅。
 - **设置页**：语言、图片方案（本地目录名 / HTTP 图床字段与请求头，测试上传前先保存）、当前站点信息、最近站点。
 - **错误呈现**：`errorInfo()` 解析 Wails 的 `cause` JSON；`Toast` 显示 `message` + `hint`；`hintText()` 把已知代码（`deps-missing` 等）翻译成提示。
-- **主题**：纸墨色板（暖白/墨色/朱砂强调），`prefers-color-scheme` 切换 CSS 变量；正文 15px / 1.75 行高；系统字体栈；KaTeX CSS 本地打包。
+- **主题**：纸墨色板（暖白/墨色/朱砂强调），颜色全部用 `light-dark(浅, 深)` 定义，`color-scheme` 由设置里的外观（跟随系统 / 浅色 / 深色，存于 `settings.appearance`）驱动；正文 15px / 1.75 行高；系统字体栈；KaTeX CSS 本地打包。
+- **品牌标记**：墨水瓶图形（`BrandMark` 组件与 `build/appicon.png` 同款：纸色底、墨色瓶身、米色标签、朱砂色笔尖）。
 
 ## 测试
 
 - Go 单元测试：yamlio（含真实配置的逐字节属性测试）、post（含 105 篇真实语料往返，`INKDESK_TEST_BLOG` 门控）、runner、git（临时仓库 + 本地 bare 远程）、hexo（含真实语料 URL 对照）、settings、image、service（fixture 站点上的完整服务流程）。
-- 前端 Vitest：筛选排序、Front Matter 脏检查与日期/分类/标签辅助、提交信息建议与 diff 行分类、请求头解析（43 个用例）。
+- 前端 Vitest：筛选排序、Front Matter 脏检查与日期/分类/标签辅助、提交信息建议与 diff 行分类、请求头解析、外观归一化、站内图片路径判断。
 - 端到端：`TestE2ECopy`（`INKDESK_E2E_DIR` 门控）在真实博客的副本上跑：列表、正文保存只动正文、配置改标题只改一行且注释保留、hexo generate、hexo server + HTTP 200、重命名 URL 警告、新建/删除、图片保存、提交并推送到本地 bare 远程。
-- 手工：在 `~/dev/inkdesk-e2e/my-blog` 副本上用打包后的应用验证列表、写作（含摘要条与预览）、配置表单、新建页面、删除到回收站、深色模式。
+- 手工：在 `~/dev/inkdesk-e2e/my-blog` 副本上用打包后的应用验证列表、写作（含摘要条与预览）、配置表单、新建页面、删除到回收站、浅色 / 深色 / 跟随系统外观与实机开关、预览中的站内图片。
 - 真实博客 `/Users/alan/blog/my-blog` 全程只读。
 
 ## 后续

@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { pickAndOpenSite } from "../actions";
+import { BrandMark } from "./BrandMark";
 import { useApp, type View } from "../store";
 
 const NAV: { view: View; icon: LucideIcon; key: string }[] = [
@@ -29,11 +30,8 @@ export function Sidebar() {
 
   return (
     <aside className="flex w-[72px] shrink-0 flex-col items-center border-r border-line bg-raised pb-3 pt-11">
-      <div
-        className="ink-logo flex h-10 w-10 select-none items-center justify-center rounded-xl bg-accent text-[20px] font-bold text-white shadow-sm"
-        title={site?.name ?? "InkDesk"}
-      >
-        墨
+      <div title={site?.name ?? "InkDesk"}>
+        <BrandMark size={40} className="drop-shadow-sm" />
       </div>
       <nav className="mt-5 flex flex-1 flex-col items-center gap-1">
         {NAV.map((item) => {
@@ -44,14 +42,15 @@ export function Sidebar() {
               key={item.view}
               type="button"
               title={t(item.key)}
+              aria-current={active ? "page" : undefined}
               onClick={() => go(item.view)}
-              className={`flex w-[60px] flex-col items-center gap-1.5 rounded-xl py-2 text-[10.5px] leading-none transition-colors ${
+              className={`flex w-[60px] flex-col items-center gap-1.5 rounded-xl py-2 text-[11px] leading-none transition-colors ${
                 active
-                  ? "bg-accent-soft text-accent"
+                  ? "bg-accent-soft font-medium text-accent"
                   : "text-muted hover:bg-hover hover:text-ink"
               }`}
             >
-              <Icon size={19} strokeWidth={1.8} />
+              <Icon size={20} strokeWidth={1.8} />
               <span>{t(item.key)}</span>
             </button>
           );
@@ -60,6 +59,7 @@ export function Sidebar() {
       <button
         type="button"
         title={t("nav.switchSite")}
+        aria-label={t("nav.switchSite")}
         onClick={() => void pickAndOpenSite()}
         className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink"
       >

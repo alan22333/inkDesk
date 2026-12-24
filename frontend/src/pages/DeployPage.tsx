@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Browser } from "@wailsio/runtime";
 import {
+  ArrowDownToLine,
+  ArrowUpToLine,
   Check,
   ChevronDown,
   ChevronUp,
@@ -11,7 +13,6 @@ import {
   Plus,
   RefreshCw,
   Sparkles,
-  Upload,
 } from "lucide-react";
 import * as DeployService from "../../bindings/github.com/alan22333/inkdesk/internal/service/deployservice";
 import type {
@@ -334,8 +335,7 @@ export default function DeployPage() {
               checked={allSelected}
               onChange={toggleAll}
               disabled={files.length === 0}
-              style={{ accentColor: "var(--accent)" }}
-              className="h-3.5 w-3.5"
+              className="h-4 w-4 cursor-pointer"
             />
             <span className="text-[12px] font-medium text-muted">{t("deploy.changes")}</span>
             <span className="text-[12px] text-faint">
@@ -392,8 +392,7 @@ export default function DeployPage() {
                       type="checkbox"
                       checked={selected.has(f.path)}
                       onChange={() => toggleSelect(f.path)}
-                      style={{ accentColor: "var(--accent)" }}
-                      className="h-3.5 w-3.5"
+                      className="h-4 w-4 cursor-pointer"
                     />
                     <span
                       className={`${badge} w-[22px] justify-center font-mono ${KIND_CLASS[kind]}`}
@@ -575,7 +574,7 @@ export default function DeployPage() {
             {busy === "fetch" ? (
               <LoaderCircle size={14} className="animate-spin" />
             ) : (
-              <RefreshCw size={14} />
+              <ArrowDownToLine size={14} />
             )}
             {t("deploy.fetch")}
           </button>
@@ -597,7 +596,7 @@ export default function DeployPage() {
             {busy === "push" ? (
               <LoaderCircle size={14} className="animate-spin" />
             ) : (
-              <Upload size={14} />
+              <ArrowUpToLine size={14} />
             )}
             {t("deploy.push")}
           </button>

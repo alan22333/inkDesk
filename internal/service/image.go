@@ -2,6 +2,10 @@ package service
 
 import (
 	"encoding/base64"
+	"net/http"
+	"net/url"
+	"os"
+	"path"
 	"strings"
 	"time"
 
@@ -61,6 +65,56 @@ func decodeDataURL(dataURL string) ([]byte, error) {
 		payload = payload[i+1:]
 	}
 	return base64.StdEncoding.DecodeString(payload)
+}
+
+// maxPreviewImageBytes caps what the editor preview will inline.
+const maxPreviewImageBytes = 20 << 20
+
+// ReadImage resolves a site-relative URL such as "/images/2026/12/pic.png"
+// to a data URL so the editor preview can show locally stored images. It
+// looks in the source directory first and then in the generated public one.
+func (s *ImageService) ReadImage(urlPath string) (string, error) {
+	site, err := s.core.open()
+	if err != nil {
+		return "", err
+	}
+	raw := strings.TrimSpace(urlPath)
+	if i := strings.IndexAny(raw, "?#"); i >= 0 {
+		raw = raw[:i]
+	}
+	raw = strings.TrimPrefix(raw, "/")
+	if unescaped, uerr := url.PathUnescape(raw); uerr == nil {
+		raw = unescaped
+	}
+	clean, err := cleanRel(raw)
+	if err != nil {
+		return "", err
+	}
+	paths := site.paths()
+	var candidates []string
+	if paths.SourceDir != "" {
+		candidates = append(candidates, path.Join(paths.SourceDir, clean))
+	}
+	if paths.PublicDir != "" {
+		candidates = append(candidates, path.Join(paths.PublicDir, clean))
+	}
+	for _, rel := range candidates {
+		abs := site.abs(rel)
+		fi, statErr := os.Stat(abs)
+		if statErr != nil || fi.IsDir() || fi.Size() > maxPreviewImageBytes {
+			continue
+		}
+		data, readErr := os.ReadFile(abs)
+		if readErr != nil {
+			continue
+		}
+		mime := http.DetectContentType(data)
+		if !strings.HasPrefix(mime, "image/") {
+			return "", errf("image.type", "", "不是图片文件：%s", urlPath)
+		}
+		return "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(data), nil
+	}
+	return "", errf("image.read", "", "找不到图片：%s", urlPath)
 }
 
 // TestUpload uploads a 1x1 pixel PNG to the configured HTTP endpoint to

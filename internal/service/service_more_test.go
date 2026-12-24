@@ -241,7 +241,7 @@ func TestImageSaveLocal(t *testing.T) {
 	}
 
 	// A custom local dir from settings applies.
-	if err := a.app.UpdateSettings(settings.ImageSettings{Provider: "local", LocalDir: "uploads"}, "zh"); err != nil {
+	if err := a.app.UpdateSettings(settings.ImageSettings{Provider: "local", LocalDir: "uploads"}, "zh", ""); err != nil {
 		t.Fatal(err)
 	}
 	got2, err := a.images.SaveImage(data, "a.png")
@@ -386,5 +386,70 @@ func TestDeployFlow(t *testing.T) {
 	}
 	if err := a.deploy.Fetch(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestUpdateSettingsAppearance(t *testing.T) {
+	a, _ := newTestApp(t)
+	img := settings.ImageSettings{Provider: "local", LocalDir: "images"}
+	if err := a.app.UpdateSettings(img, "zh", "light"); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.st.Get().Appearance; got != "light" {
+		t.Errorf("Appearance = %q, want light", got)
+	}
+	// Passing "" keeps the stored value; unknown values are rejected.
+	if err := a.app.UpdateSettings(img, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.st.Get().Appearance; got != "light" {
+		t.Errorf("Appearance after empty update = %q, want light", got)
+	}
+	if err := a.app.UpdateSettings(img, "", "sepia"); errCode(err) != "settings.appearance" {
+		t.Errorf("err = %v, want settings.appearance", err)
+	}
+	if err := a.app.UpdateSettings(img, "fr", "light"); errCode(err) != "settings.language" {
+		t.Errorf("err = %v, want settings.language", err)
+	}
+}
+
+func TestImageReadSiteImage(t *testing.T) {
+	a, root := newTestApp(t)
+	png := []byte{0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0}
+	writeBytes := func(rel string, data []byte) {
+		t.Helper()
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeBytes("source/images/2026/12/pic.png", png)
+	writeBytes("source/images/a b.png", png)
+	writeBytes("public/assets/logo.png", png)
+	writeBytes("source/notes.txt", []byte("plain text"))
+
+	got, err := a.images.ReadImage("/images/2026/12/pic.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(got, "data:image/png;base64,") {
+		t.Errorf("data URL = %.40q", got)
+	}
+	if got, err := a.images.ReadImage("/images/a%20b.png?v=1"); err != nil || !strings.HasPrefix(got, "data:image/png;base64,") {
+		t.Errorf("escaped path: %v %q", err, got)
+	}
+	if _, err := a.images.ReadImage("/assets/logo.png"); err != nil {
+		t.Errorf("public dir fallback: %v", err)
+	}
+	if _, err := a.images.ReadImage("/notes.txt"); errCode(err) != "image.type" {
+		t.Errorf("non-image err = %v", err)
+	}
+	for _, bad := range []string{"/images/none.png", "../etc/passwd", "/../../etc/passwd"} {
+		if _, err := a.images.ReadImage(bad); err == nil {
+			t.Errorf("ReadImage(%q) succeeded, want error", bad)
+		}
 	}
 }

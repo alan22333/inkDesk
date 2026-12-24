@@ -18,8 +18,8 @@ func TestOpenDefaults(t *testing.T) {
 	if got.Image.Provider != "local" || got.Image.LocalDir != "images" || got.Image.HTTP.Field != "file" || got.Image.HTTP.URLPath != "url" {
 		t.Errorf("defaults = %+v", got.Image)
 	}
-	if got.Language != "zh" {
-		t.Errorf("Language = %q", got.Language)
+	if got.Language != "zh" || got.Appearance != "system" {
+		t.Errorf("defaults = language %q, appearance %q", got.Language, got.Appearance)
 	}
 	if st.Dir() != dir {
 		t.Errorf("Dir = %q", st.Dir())
@@ -38,6 +38,7 @@ func TestUpdatePersists(t *testing.T) {
 	if err := st.Update(func(s *Settings) {
 		AddRecent(s, "/blog/one")
 		s.Language = "en"
+		s.Appearance = "dark"
 		s.Image.Provider = "http"
 		s.Image.HTTP.Endpoint = "https://img.example/upload"
 		s.Image.HTTP.Headers = map[string]string{"Authorization": "Bearer x"}
@@ -53,7 +54,7 @@ func TestUpdatePersists(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := again.Get()
-	if got.Language != "en" || got.Image.Provider != "http" || got.Image.HTTP.Endpoint != "https://img.example/upload" {
+	if got.Language != "en" || got.Appearance != "dark" || got.Image.Provider != "http" || got.Image.HTTP.Endpoint != "https://img.example/upload" {
 		t.Errorf("reloaded = %+v", got)
 	}
 	if !reflect.DeepEqual(got.RecentSites, []string{"/blog/one"}) {

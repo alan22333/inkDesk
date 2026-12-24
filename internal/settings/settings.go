@@ -16,7 +16,8 @@ const appDir = "InkDesk"
 type Settings struct {
 	RecentSites []string      `json:"recentSites"`
 	Image       ImageSettings `json:"image"`
-	Language    string        `json:"language"` // "zh" or "en"; empty means zh
+	Language    string        `json:"language"`   // "zh" or "en"; empty means zh
+	Appearance  string        `json:"appearance"` // "system" (default), "light" or "dark"
 }
 
 // ImageSettings selects how pasted images are stored.
@@ -41,7 +42,8 @@ func defaults() Settings {
 			LocalDir: "images",
 			HTTP:     HTTPSettings{Field: "file", URLPath: "url"},
 		},
-		Language: "zh",
+		Language:   "zh",
+		Appearance: "system",
 	}
 }
 
@@ -61,6 +63,9 @@ func (s *Settings) normalize() {
 	}
 	if s.Language == "" {
 		s.Language = d.Language
+	}
+	if s.Appearance == "" {
+		s.Appearance = d.Appearance
 	}
 }
 

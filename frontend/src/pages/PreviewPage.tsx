@@ -7,8 +7,8 @@ import {
   LoaderCircle,
   MonitorPlay,
   Play,
+  Rocket,
   RotateCcw,
-  Send,
   Square,
   Trash2,
   TriangleAlert,
@@ -272,7 +272,7 @@ export default function PreviewPage() {
                 {busy === "deploy" ? (
                   <LoaderCircle size={15} className="animate-spin" />
                 ) : (
-                  <Send size={14} />
+                  <Rocket size={14} />
                 )}
                 {t("preview.hexoDeploy")}
               </button>

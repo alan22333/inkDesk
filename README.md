@@ -13,7 +13,7 @@ InkDesk 是一个开源的桌面应用，把 Hexo 等静态博客的**文章管�
   - 列表同时包含 `source/` 下的独立页面（带「页面」徽标）。
   - 新建：从 `scaffolds` 模板生成（文章 / 草稿 / 独立页面）；文章文件名遵循站点的 `new_post_name`，独立页面生成在 `source/<标题>/index.md`。
   - 写作视图（全宽）：顶部摘要条（标题、分类、标签、日期、摘要、toc 开关）+「其他字段」按需展开并直接编辑原始 YAML；其余字段原样保留。
-  - 正文用 CodeMirror 6 编辑，右侧实时预览（markdown-it + KaTeX + highlight.js，对齐 `hexo-renderer-markdown-it` 的 `breaks` / `linkify` / `typographer` 配置）。可切换分栏 / 仅源码 / 仅预览。
+  - 正文用 CodeMirror 6 编辑，右侧实时预览（markdown-it + KaTeX + highlight.js，对齐 `hexo-renderer-markdown-it` 的 `breaks` / `linkify` / `typographer` 配置）。可切换分栏 / 仅源码 / 仅预览；预览中的站内相对图片（`/images/...`）会直接读取站点 `source/` 或 `public/` 下的文件显示。
   - 粘贴或拖入图片即按当前图片方案保存并插入 Markdown 引用。
   - `Cmd/Ctrl+S` 保存，停止输入 2 秒自动保存；保存状态、冲突检测（文件被外部修改时提醒重新加载）。
   - 重命名：如果 permalink 含 `:title`，会明确警告旧 URL 将失效并对比新旧链接；独立页面按目录重命名（`source/旧目录/index.md` → `source/新目录/index.md`）并提示页面 URL 变化。
@@ -36,7 +36,7 @@ InkDesk 是一个开源的桌面应用，把 Hexo 等静态博客的**文章管�
   - 图床：兼容 PicGo 的 HTTP 上传接口（multipart 表单），可自定义字段名、请求头与返回 JSON 的取值路径，并可在设置页测试连通性。
 - **其他**
   - 最近站点、切换博客目录、站点健康检查（Node、依赖、Git）。
-  - 中文优先，英文界面可选；深色模式跟随系统；无网络字体，离线可用。
+  - 中文优先，英文界面可选；浅色 / 深色 / 跟随系统三种外观可在设置里直接切换（默认跟随系统）；无网络字体，离线可用。
 
 ## 安装与构建
 
@@ -108,7 +108,7 @@ inkdesk/
 │   ├── runner/              # 命令执行器（流式输出、取消、进程组、输出上限）
 │   ├── git/                 # git 状态 / diff / 暂存 / 提交 / 推送 / 拉取
 │   ├── image/               # 图片保存：本地目录 / HTTP 图床
-│   ├── settings/            # 应用设置（最近站点、图片方案、语言）
+│   ├── settings/            # 应用设置（最近站点、图片方案、语言、外观）
 │   └── service/             # 暴露给前端的服务（App/Post/Config/Preview/Deploy/Image）
 ├── frontend/
 │   ├── src/pages/           # 文章列表、写作视图、配置、预览、部署、设置

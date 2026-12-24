@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  FileText,
   FolderTree,
   Pencil,
   Plus,
@@ -590,12 +591,24 @@ export default function PostsPage() {
             {t("posts.loading")}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="flex h-48 flex-col items-center justify-center gap-2 text-[13px] text-faint">
-            <div>{posts.length === 0 ? t("posts.empty") : t("posts.noMatch")}</div>
-            {posts.length > 0 && (
-              <button type="button" className={btn} onClick={clearFilters}>
-                {t("posts.clearFilters")}
-              </button>
+          <div className="flex h-56 flex-col items-center justify-center gap-3 px-6 text-center text-[13px] text-faint">
+            {posts.length === 0 ? (
+              <>
+                <FileText size={32} strokeWidth={1.5} className="text-faint/80" />
+                <div>{t("posts.empty")}</div>
+                <button type="button" className={btnPrimary} onClick={() => setCreating(true)}>
+                  <Plus size={15} />
+                  {t("posts.new")}
+                </button>
+              </>
+            ) : (
+              <>
+                <Search size={30} strokeWidth={1.5} className="text-faint/80" />
+                <div>{t("posts.noMatch")}</div>
+                <button type="button" className={btn} onClick={clearFilters}>
+                  {t("posts.clearFilters")}
+                </button>
+              </>
             )}
           </div>
         ) : (
