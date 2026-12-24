@@ -256,6 +256,7 @@ export function SummaryBar({ fields, allPosts, onChange }: SummaryBarProps) {
                 onChange={(e) => setCatInput(e.target.value)}
                 onBlur={commitCategories}
                 onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                   if (e.key === "Enter") commitCategories();
                 }}
                 list="ink-cat-suggest"
@@ -313,6 +314,7 @@ export function SummaryBar({ fields, allPosts, onChange }: SummaryBarProps) {
                   value={tagInput}
                   onChange={(e) => onTagInput(e.target.value)}
                   onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                     if (e.key === "Enter" || e.key === ",") {
                       e.preventDefault();
                       addTagValue(tagInput);
@@ -423,6 +425,7 @@ export function SummaryBar({ fields, allPosts, onChange }: SummaryBarProps) {
                     setExtraErr("");
                   }}
                   onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                     if (e.key === "Enter") addExtra();
                   }}
                   placeholder={t("editor.extraRawPlaceholder")}

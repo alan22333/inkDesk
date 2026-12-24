@@ -56,9 +56,11 @@ interface Segments {
   newPages: string[];
   updatedPages: string[];
   deletedPages: string[];
+  newOther: string[];
+  updatedOther: string[];
+  deletedOther: string[];
   siteConfig: boolean;
   theme: boolean;
-  other: number;
 }
 
 function classify(files: FileChange[], paths: Paths): Segments {
@@ -69,28 +71,40 @@ function classify(files: FileChange[], paths: Paths): Segments {
     newPages: [],
     updatedPages: [],
     deletedPages: [],
+    newOther: [],
+    updatedOther: [],
+    deletedOther: [],
     siteConfig: false,
     theme: false,
-    other: 0,
   };
+  // Only Markdown files under source/ are pages; images and other assets are not.
   const isPage = (p: string) =>
-    inDir(p, paths.sourceDir) && !inDir(p, paths.posts) && !inDir(p, paths.drafts);
+    /\.(md|markdown)$/i.test(p) &&
+    inDir(p, paths.sourceDir) &&
+    !inDir(p, paths.posts) &&
+    !inDir(p, paths.drafts);
   for (const f of files) {
     const kind = fileKind(f);
+    const deleted = kind === "deleted";
+    const added = kind === "new" || kind === "untracked";
     if (inDir(f.path, paths.posts) || inDir(f.path, paths.drafts)) {
-      if (kind === "deleted") s.deletedPosts.push(f.path);
-      else if (kind === "new" || kind === "untracked") s.newPosts.push(f.path);
+      if (deleted) s.deletedPosts.push(f.path);
+      else if (added) s.newPosts.push(f.path);
       else s.updatedPosts.push(f.path);
     } else if (isPage(f.path)) {
-      if (kind === "deleted") s.deletedPages.push(f.path);
-      else if (kind === "new" || kind === "untracked") s.newPages.push(f.path);
+      if (deleted) s.deletedPages.push(f.path);
+      else if (added) s.newPages.push(f.path);
       else s.updatedPages.push(f.path);
     } else if (f.path === paths.siteConfig) {
       s.siteConfig = true;
     } else if ((paths.themeConfig && f.path === paths.themeConfig) || inDir(f.path, paths.themeDir)) {
       s.theme = true;
+    } else if (deleted) {
+      s.deletedOther.push(f.path);
+    } else if (added) {
+      s.newOther.push(f.path);
     } else {
-      s.other++;
+      s.updatedOther.push(f.path);
     }
   }
   return s;
@@ -122,7 +136,10 @@ export function suggestCommitMessage(
     if (s.deletedPages.length) parts.push(`删除页面：${joinTitles(s.deletedPages, 3, lang, more)}`);
     if (s.siteConfig) parts.push("更新站点配置");
     if (s.theme) parts.push("更新主题配置");
-    if (s.other) parts.push(s.other === 1 ? "更新其他文件" : `更新其他 ${s.other} 个文件`);
+    const moreFiles = (n: number) => ` 等 ${n} 个文件`;
+    if (s.newOther.length) parts.push(`新增文件：${joinTitles(s.newOther, 3, lang, moreFiles)}`);
+    if (s.updatedOther.length) parts.push(`更新其他文件：${joinTitles(s.updatedOther, 3, lang, moreFiles)}`);
+    if (s.deletedOther.length) parts.push(`删除文件：${joinTitles(s.deletedOther, 3, lang, moreFiles)}`);
     return parts.join("；");
   }
   const more = (n: number) => ` (+${n})`;
@@ -134,7 +151,9 @@ export function suggestCommitMessage(
   if (s.deletedPages.length) parts.push(`Delete page: ${joinTitles(s.deletedPages, 3, lang, more)}`);
   if (s.siteConfig) parts.push("Update site config");
   if (s.theme) parts.push("Update theme config");
-  if (s.other) parts.push(s.other === 1 ? "Update other file" : `Update ${s.other} other files`);
+  if (s.newOther.length) parts.push(`Add file: ${joinTitles(s.newOther, 3, lang, more)}`);
+  if (s.updatedOther.length) parts.push(`Update file: ${joinTitles(s.updatedOther, 3, lang, more)}`);
+  if (s.deletedOther.length) parts.push(`Delete file: ${joinTitles(s.deletedOther, 3, lang, more)}`);
   return parts.join("; ");
 }
 

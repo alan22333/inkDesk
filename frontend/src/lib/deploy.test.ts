@@ -115,7 +115,7 @@ describe("suggestCommitMessage", () => {
       suggestCommitMessage([fc({ path: "themes/next/layout/index.njk", work: "M" })], paths, "zh")
     ).toBe("更新主题配置");
     expect(suggestCommitMessage([fc({ path: ".gitignore", work: "M" })], paths, "zh")).toBe(
-      "更新其他文件"
+      "更新其他文件：.gitignore"
     );
     expect(
       suggestCommitMessage(
@@ -123,7 +123,16 @@ describe("suggestCommitMessage", () => {
         paths,
         "zh"
       )
-    ).toBe("更新其他 2 个文件");
+    ).toBe("更新其他文件：a.txt、b.txt");
+    expect(suggestCommitMessage([fc({ path: "old.txt", work: "D" })], paths, "zh")).toBe(
+      "删除文件：old.txt"
+    );
+    const manyFiles = ["a", "b", "c", "d", "e"].map((n) =>
+      fc({ path: `${n}.png`, untracked: true, index: "?", work: "?" })
+    );
+    expect(suggestCommitMessage(manyFiles, paths, "zh")).toBe(
+      "新增文件：a.png、b.png、c.png 等 5 个文件"
+    );
   });
 
   it("describes pages under source/", () => {
@@ -148,6 +157,19 @@ describe("suggestCommitMessage", () => {
         "zh"
       )
     ).toBe("更新文章：a；更新页面：about；更新站点配置");
+  });
+
+  it("keeps non-Markdown assets under source/ out of the page category", () => {
+    expect(
+      suggestCommitMessage(
+        [
+          fc({ path: "source/新的页面/index.md", untracked: true, index: "?", work: "?" }),
+          fc({ path: "source/images/2026/12/image.png", untracked: true, index: "?", work: "?" }),
+        ],
+        paths,
+        "zh"
+      )
+    ).toBe("新增页面：新的页面；新增文件：image.png");
   });
 
   it("speaks English when asked", () => {

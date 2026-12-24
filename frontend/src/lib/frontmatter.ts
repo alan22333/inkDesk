@@ -94,8 +94,9 @@ export function extraKeyProblem(key: string, existing: Extra[]): string {
   const k = key.trim();
   if (!k) return "empty";
   if (/[\s:#]/.test(k)) return "chars";
-  if (KNOWN_FIELD_KEYS.includes(k)) return "known";
-  if (existing.some((e) => e.key === k)) return "duplicate";
+  const lower = k.toLowerCase();
+  if (KNOWN_FIELD_KEYS.includes(lower)) return "known";
+  if (existing.some((e) => e.key.toLowerCase() === lower)) return "duplicate";
   return "";
 }
 

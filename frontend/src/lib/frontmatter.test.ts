@@ -163,6 +163,9 @@ describe("extraKeyProblem", () => {
     expect(extraKeyProblem("a:b", existing)).toBe("chars");
     expect(extraKeyProblem("title", existing)).toBe("known");
     expect(extraKeyProblem("tags", existing)).toBe("known");
+    expect(extraKeyProblem("Tags", existing)).toBe("known");
+    expect(extraKeyProblem("Published", existing)).toBe("known");
     expect(extraKeyProblem("layout", existing)).toBe("duplicate");
+    expect(extraKeyProblem("Layout", existing)).toBe("duplicate");
   });
 });

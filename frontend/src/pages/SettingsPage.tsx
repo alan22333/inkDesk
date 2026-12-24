@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Clock3, FolderOpen, LoaderCircle, RefreshCw, Upload, X } from "lucide-react";
 import * as AppService from "../../bindings/github.com/alan22333/inkdesk/internal/service/appservice";
@@ -34,10 +34,20 @@ export default function SettingsPage() {
 
   const [recent, setRecent] = useState<RecentSite[]>([]);
   const [version, setVersion] = useState("");
+  // Only re-fill the image form when the stored image settings actually
+  // changed, so a language-only update never wipes unsaved edits.
+  const imageSigRef = useRef("");
 
   useEffect(() => {
     if (!settings) return;
     setLanguage(settings.language || "zh");
+    const sig = JSON.stringify([
+      settings.image.provider,
+      settings.image.localDir,
+      settings.image.http,
+    ]);
+    if (imageSigRef.current === sig) return;
+    imageSigRef.current = sig;
     setProvider(settings.image.provider || "local");
     setLocalDir(settings.image.localDir || "images");
     setEndpoint(settings.image.http.endpoint);
@@ -45,6 +55,18 @@ export default function SettingsPage() {
     setUrlPath(settings.image.http.urlPath || "url");
     setHeadersText(mapToHeaders(settings.image.http.headers ?? undefined));
   }, [settings]);
+
+  const changeLanguage = async (next: string) => {
+    setLanguage(next);
+    if (!settings) return;
+    setErr(null);
+    try {
+      // Persist the saved image settings with the new language right away.
+      await updateSettings(settings.image, next);
+    } catch (e) {
+      setErr(errorInfo(e));
+    }
+  };
 
   const loadRecent = useCallback(async () => {
     try {
@@ -166,7 +188,7 @@ export default function SettingsPage() {
             </div>
             <select
               value={language}
-              onChange={(e) => setLanguage(e.target.value)}
+              onChange={(e) => void changeLanguage(e.target.value)}
               className={`${select} min-w-[180px]`}
             >
               <option value="zh">简体中文</option>
