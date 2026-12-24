@@ -528,7 +528,7 @@ export default function SettingsPage() {
             <div className="w-[240px] shrink-0">
               <SectionTitle icon={Download}>{t("settings.updateTitle")}</SectionTitle>
               <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
-                {t("settings.updateDesc", { version: version || "0.1.1" })}
+                {t("settings.updateDesc", { version: version || "0.1.2" })}
               </p>
             </div>
             <div className="min-w-0 flex-1">
@@ -633,7 +633,7 @@ export default function SettingsPage() {
         </section>
 
         <p className="text-center text-[11px] text-faint">
-          {t("settings.about", { version: version || "0.1.1" })}
+          {t("settings.about", { version: version || "0.1.2" })}
         </p>
       </div>
       {backupOpen && (

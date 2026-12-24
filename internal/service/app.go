@@ -35,7 +35,7 @@ type RecentSite struct {
 }
 
 // Version returns the application version.
-func (s *AppService) Version() string { return "0.1.1" }
+func (s *AppService) Version() string { return "0.1.2" }
 
 // PickFolder opens the native folder picker and returns the chosen path, or
 // "" when the user cancels.

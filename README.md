@@ -13,7 +13,7 @@
   <a href="https://react.dev"><img src="https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=161616" alt="React 18"></a>
   <a href="#跨平台"><img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="macOS, Windows, Linux"></a>
   <a href="#-支持的博客引擎"><img src="https://img.shields.io/badge/Engines-7%20static%20blog%20generators-b4432f" alt="Hexo, Hugo, Jekyll, Docusaurus, VitePress, Astro, Eleventy"></a>
-  <a href="https://github.com/alan22333/inkDesk/releases/latest"><img src="https://img.shields.io/badge/Release-v0.1.1-b4432f?logo=github" alt="Latest release"></a>
+  <a href="https://github.com/alan22333/inkDesk/releases/latest"><img src="https://img.shields.io/badge/Release-v0.1.2-b4432f?logo=github" alt="Latest release"></a>
 </p>
 
 <p align="center">所有文件都留在你自己的电脑上，不依赖任何在线服务。</p>
@@ -43,13 +43,13 @@
 
 ### 下载安装（推荐）
 
-前往 **[GitHub Releases](https://github.com/alan22333/inkDesk/releases/latest)** 直接下载 `v0.1.1`：
+前往 **[GitHub Releases](https://github.com/alan22333/inkDesk/releases/latest)** 直接下载 `v0.1.2`：
 
 | 平台 | 下载文件 | 说明 |
 |---|---|---|
-| macOS（Apple Silicon / arm64） | [`InkDesk-0.1.1-macOS-arm64.zip`](https://github.com/alan22333/inkDesk/releases/download/v0.1.1/InkDesk-0.1.1-macOS-arm64.zip) | 解压得到 `inkdesk.app`；ad-hoc 签名、未公证，首次打开需右键「打开」或在「系统设置 → 隐私与安全性」允许 |
-| Windows 10/11（x64） | [`InkDesk-0.1.1-Windows-x64.zip`](https://github.com/alan22333/inkDesk/releases/download/v0.1.1/InkDesk-0.1.1-Windows-x64.zip) | 解压得到 exe 与 `README-Windows.txt`；未签名，首次运行需在 SmartScreen 里选「更多信息 → 仍要运行」；需要 WebView2 Runtime、Node.js 与 Git for Windows |
-| 校验值 | [`SHA256SUMS.txt`](https://github.com/alan22333/inkDesk/releases/download/v0.1.1/SHA256SUMS.txt) | 压缩包 SHA-256 |
+| macOS（Apple Silicon / arm64） | [`InkDesk-0.1.2-macOS-arm64.zip`](https://github.com/alan22333/inkDesk/releases/download/v0.1.2/InkDesk-0.1.2-macOS-arm64.zip) | 解压得到 `inkdesk.app`；ad-hoc 签名、未公证，首次打开需右键「打开」或在「系统设置 → 隐私与安全性」允许 |
+| Windows 10/11（x64） | [`InkDesk-0.1.2-Windows-x64.zip`](https://github.com/alan22333/inkDesk/releases/download/v0.1.2/InkDesk-0.1.2-Windows-x64.zip) | 解压得到 exe 与 `README-Windows.txt`；未签名，首次运行需在 SmartScreen 里选「更多信息 → 仍要运行」；需要 WebView2 Runtime、Node.js 与 Git for Windows |
+| 校验值 | [`SHA256SUMS.txt`](https://github.com/alan22333/inkDesk/releases/download/v0.1.2/SHA256SUMS.txt) | 压缩包 SHA-256 |
 
 > macOS 目前仅提供 arm64（Apple Silicon）构建；Intel Mac 与 Linux 可按下方「从源码构建」自行构建（Linux 需要 GTK4 + WebKitGTK 6.0）。详细平台差异见 [docs/platform.md](docs/platform.md)。
 
@@ -220,12 +220,17 @@ inkdesk/
 - Docusaurus 草稿在开发预览中是否显示取决于 Docusaurus 自身行为；`blog/` 之外的 `docs/` 与 React 页面不在文章列表中。
 - VitePress / Astro / Eleventy 没有固定的博客目录约定，文章目录与 permalink 是按常见结构近似识别与计算的；遇到特殊配置时可通过文章路径和设置页的引擎说明确认范围。
 - 图片的 HTTP 请求头（可能含密钥）目前明文保存在应用设置文件（仅本机），尚未接入系统钥匙串。
-- Markdown 预览未内置 `markdown-it-attrs`、脚注等扩展插件；正文渲染以 KaTeX、代码高亮和常用语法为准。
+- Markdown 预览已内置 KaTeX、代码高亮、任务列表、脚注、`markdown-it-attrs` 与 Mermaid；首次渲染 Mermaid 图表需要按需加载对应模块，离线可用但会略慢。
 - 拉取合并只做快进（fast-forward）：本地有未推送提交且远程也有新提交（分叉）时不会自动合并或变基，请在终端 `git pull --rebase`（或手动合并）后再推送。
+
+## 👥 Contributors
+
+- [@alan22333](https://github.com/alan22333) — 作者与维护者
+- [Claude Code](https://claude.com/claude-code) — AI 结对编程助手（实现、测试与文档）
 
 ## 🤝 贡献
 
-- 新的博客引擎适配器：见 [docs/adapters.md](docs/adapters.md)，以 Hugo / Jekyll / Docusaurus 的实现为参考。
+- 新的博客引擎适配器：见 [docs/adapters.md](docs/adapters.md)，以 Hugo / Jekyll / Docusaurus / VitePress / Astro / Eleventy 的实现为参考。
 - 设计思路与架构：见 [docs/superpowers/specs/2026-12-23-inkdesk-design.md](docs/superpowers/specs/2026-12-23-inkdesk-design.md)。
 - 提交前请跑一遍上面的测试命令；欢迎 Issue 与 Pull Request。
 

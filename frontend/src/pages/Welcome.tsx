@@ -136,7 +136,7 @@ export default function Welcome() {
           )}
 
           <p className="mt-8 text-center text-[11px] text-faint">
-            {t("welcome.footer", { version: version || "0.1.1" })}
+            {t("welcome.footer", { version: version || "0.1.2" })}
           </p>
         </div>
       </div>
