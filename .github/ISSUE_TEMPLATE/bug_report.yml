@@ -1,0 +1,81 @@
+name: Bug report
+description: 反馈一个可复现的问题 / Report something broken or unexpected
+title: "[Bug] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请尽量提供可复现的步骤。提交前请移除 token、API key、真实博客私密内容等敏感信息。
+        Thanks for reporting! Please include steps to reproduce and remove any secrets or private blog content.
+  - type: input
+    id: version
+    attributes:
+      label: InkDesk version / 版本
+      description: 设置页或 Release 标签上的版本号
+      placeholder: v0.2.0
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system / 操作系统
+      options:
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Windows 10/11 (x64)
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Blog engine / 博客引擎
+      options:
+        - Hexo
+        - Hugo
+        - Jekyll
+        - Docusaurus
+        - VitePress
+        - Astro
+        - Eleventy
+        - Not engine-specific / 与引擎无关
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / 复现步骤
+      placeholder: |
+        1. Open a copy of my blog
+        2. Go to ...
+        3. Click ...
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual behavior / 期望与实际结果
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, screenshots or sample files / 日志、截图或最小样例
+      description: 拖入截图，或粘贴构建日志 / 错误弹窗文字；请勿包含凭据。
+      render: markdown
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and discussions / 我已搜索过已有 Issue 与 Discussion
+          required: true
+        - label: I removed tokens, keys and private content from the report / 我已移除凭据与私密内容
+          required: true

@@ -6,11 +6,11 @@
 name: "inkdesk"
 arch: ${GOARCH}
 platform: "linux"
-version: "0.1.0"
+version: "0.2.0"
 section: "default"
 priority: "extra"
 maintainer: "InkDesk contributors <dev@inkdesk.local>"
-description: "A calm desktop studio for Hexo blogs"
+description: "Local-first desktop studio for static blogs (Hexo, Hugo, Jekyll, Docusaurus, VitePress, Astro, Eleventy)"
 vendor: "InkDesk"
 homepage: "https://github.com/alan22333/inkDesk"
 license: "MIT"

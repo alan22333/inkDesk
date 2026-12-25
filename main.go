@@ -81,7 +81,7 @@ func main() {
 	)
 	app = application.New(application.Options{
 		Name:        "InkDesk",
-		Description: "静心写作，从容发布。A calm desktop studio for Hexo blogs.",
+		Description: "静心写作，从容发布。A local-first desktop studio for static blogs (Hexo, Hugo, Jekyll, Docusaurus, VitePress, Astro, Eleventy).",
 		Services: []application.Service{
 			application.NewService(appSvc),
 			application.NewService(postSvc),

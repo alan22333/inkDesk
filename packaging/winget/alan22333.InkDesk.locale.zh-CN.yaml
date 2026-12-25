@@ -1,0 +1,22 @@
+PackageIdentifier: alan22333.InkDesk
+PackageVersion: 0.2.0
+PackageLocale: zh-CN
+Publisher: InkDesk contributors
+PublisherUrl: https://github.com/alan22333/inkDesk
+PackageName: InkDesk 墨案
+PackageUrl: https://github.com/alan22333/inkDesk
+License: MIT
+LicenseUrl: https://github.com/alan22333/inkDesk/blob/main/LICENSE
+ShortDescription: 本地优先的静态博客桌面工作台，支持 Hexo、Hugo、Jekyll、Docusaurus、VitePress、Astro、Eleventy 七种引擎。
+Description: 把静态博客的写作、配置、本地预览、发布体检、写作分析与 Git 部署收进同一个桌面应用。无账号、无遥测。完整功能需要 WebView2 Runtime、Node.js 与 Git for Windows。
+Moniker: inkdesk
+Tags:
+  - hexo
+  - hugo
+  - jekyll
+  - static-site-generator
+  - markdown-editor
+  - blog
+  - git
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

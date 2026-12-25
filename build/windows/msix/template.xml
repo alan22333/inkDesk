@@ -17,8 +17,8 @@
         PackageDisplayName="InkDesk"
         PublisherName="CN=InkDesk"
         PublisherDisplayName="InkDesk"
-        Version="0.1.0.0"
-        PackageDescription="A desktop app for managing static blogs">
+        Version="0.2.0.0"
+        PackageDescription="Local-first desktop studio for static blogs"
         <Capabilities>
             <Capability Name="runFullTrust" />
             

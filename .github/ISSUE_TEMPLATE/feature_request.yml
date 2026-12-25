@@ -1,0 +1,64 @@
+name: Feature request
+description: 建议一个新功能或体验改进 / Suggest a new feature or improvement
+title: "[Feature] "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        欢迎描述真实使用场景：你现在怎么完成这件事、哪一步最费劲。功能请尽量具体，但不需要写实现方案。
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case / 场景与痛点
+      placeholder: When I publish a post to ..., I have to ...
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution / 建议的方案
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered / 考虑过的替代方案
+      render: markdown
+    validations:
+      required: false
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area / 相关模块
+      options:
+        - Writing / preview
+        - Configuration
+        - Git / deploy
+        - Analytics / calendar
+        - Images / import
+        - Engines
+        - Packaging / installation
+        - UI / accessibility
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context / 补充信息
+      description: 截图、相关引擎或站点结构、参考链接等
+      render: markdown
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and discussions / 我已搜索过已有 Issue 与 Discussion
+          required: true
+        - label: This fits the local-first, non-destructive direction of InkDesk / 这个建议符合本地优先、不破坏用户数据的方向
+          required: true

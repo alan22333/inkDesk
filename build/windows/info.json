@@ -8,10 +8,10 @@
       "FileVersion": "0.2.0",
       "ProductVersion": "0.2.0",
       "CompanyName": "InkDesk contributors",
-      "FileDescription": "InkDesk — a calm desktop studio for Hexo blogs",
+      "FileDescription": "InkDesk — a local-first desktop studio for static blogs",
       "LegalCopyright": "© 2026 InkDesk contributors",
       "ProductName": "InkDesk",
-      "Comments": "Open-source desktop app for writing and publishing Hexo blogs"
+      "Comments": "Write, preview, analyse and deploy Hexo, Hugo, Jekyll, Docusaurus, VitePress, Astro and Eleventy blogs"
     }
   }
 }

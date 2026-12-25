@@ -12,7 +12,7 @@
         <key>CFBundleVersion</key>
             <string>0.2.0</string>
         <key>CFBundleGetInfoString</key>
-            <string>This is a comment</string>
+            <string>InkDesk — a local-first desktop studio for static blogs</string>
         <key>CFBundleShortVersionString</key>
             <string>0.2.0</string>
         <key>CFBundleIconFile</key>

@@ -1,0 +1,34 @@
+{
+  "version": "0.2.0",
+  "description": "Local-first desktop studio for static blogs (Hexo, Hugo, Jekyll, Docusaurus, VitePress, Astro, Eleventy).",
+  "homepage": "https://github.com/alan22333/inkDesk",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/alan22333/inkDesk/releases/download/v0.2.0/InkDesk-0.2.0-Windows-x64.zip",
+      "hash": "e3cd38932974f572aaa6d5634297e964b95e7145abb9e3af3e15a53fb6060e2b"
+    }
+  },
+  "installer": {
+    "script": [
+      "Rename-Item -Path \"$dir\\InkDesk-$version-Windows-x64.exe\" -NewName 'inkdesk.exe'"
+    ]
+  },
+  "bin": "inkdesk.exe",
+  "shortcuts": [
+    [
+      "inkdesk.exe",
+      "InkDesk"
+    ]
+  ],
+  "checkver": {
+    "github": "https://github.com/alan22333/inkDesk"
+  },
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/alan22333/inkDesk/releases/download/v$version/InkDesk-$version-Windows-x64.zip"
+      }
+    }
+  }
+}

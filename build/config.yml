@@ -8,10 +8,10 @@ info:
   companyName: "InkDesk"
   productName: "InkDesk"
   productIdentifier: "dev.inkdesk.app"
-  description: "A desktop app for managing static blogs"
+  description: "Local-first desktop studio for static blogs"
   copyright: "(c) 2026, InkDesk contributors"
-  comments: "Write, configure, preview and deploy your static blog without the terminal."
-  version: "0.1.0"
+  comments: "Write, configure, preview, analyse and deploy static blogs without the terminal."
+  version: "0.2.0"
   # cfBundleIconName: "appicon" # The macOS icon name in Assets.car icon bundles (optional)
   #                               # Should match the name of your .icon file without the extension
   #                               # If not set and Assets.car exists, defaults to "appicon"

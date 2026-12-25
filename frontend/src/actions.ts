@@ -57,6 +57,18 @@ export async function openSitePath(path: string): Promise<boolean> {
   }
 }
 
+export async function openSampleSite(language: string): Promise<boolean> {
+  try {
+    const info = await AppService.CreateSampleSite(language);
+    useApp.getState().setSite(info);
+    useApp.getState().go("posts");
+    return true;
+  } catch (e) {
+    showError(e);
+    return false;
+  }
+}
+
 export async function openSiteAs(engineID: string): Promise<boolean> {
   try {
     const dir = await AppService.PickFolder();

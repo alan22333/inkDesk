@@ -12,8 +12,9 @@ import (
 
 // AppService handles the site lifecycle and application settings.
 type AppService struct {
-	core   *Core
-	snipMu sync.Mutex
+	core     *Core
+	snipMu   sync.Mutex
+	sampleMu sync.Mutex
 }
 
 func NewAppService(core *Core) *AppService { return &AppService{core: core} }

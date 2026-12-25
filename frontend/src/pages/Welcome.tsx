@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Clock3, FolderOpen, SlidersHorizontal, X } from "lucide-react";
+import { Clock3, FolderOpen, LoaderCircle, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import * as AppService from "../../bindings/github.com/alan22333/inkdesk/internal/service/appservice";
 import type { RecentSite } from "../../bindings/github.com/alan22333/inkdesk/internal/service/models";
-import { openSiteAs, openSitePath, pickAndOpenSite, showError } from "../actions";
+import { openSampleSite, openSiteAs, openSitePath, pickAndOpenSite, showError } from "../actions";
 import { BrandMark } from "../components/BrandMark";
 import { Modal } from "../components/Modal";
 import { Select } from "../components/Select";
@@ -11,12 +11,13 @@ import { translateOr } from "../lib/errors";
 import { btn, btnPrimary } from "../lib/ui";
 
 export default function Welcome() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [recent, setRecent] = useState<RecentSite[]>([]);
   const [version, setVersion] = useState("");
   const [engines, setEngines] = useState<string[]>([]);
   const [manual, setManual] = useState(false);
   const [engine, setEngine] = useState("hexo");
+  const [sampleBusy, setSampleBusy] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -49,6 +50,16 @@ export default function Welcome() {
     }
   };
 
+  const trySample = async () => {
+    if (sampleBusy) return;
+    setSampleBusy(true);
+    try {
+      await openSampleSite(i18n.language || "zh");
+    } finally {
+      setSampleBusy(false);
+    }
+  };
+
   return (
     <div className="flex h-screen flex-col bg-paper text-ink" data-file-drop-target="true">
       <div className="h-[var(--titlebar-inset)] shrink-0" />
@@ -74,6 +85,20 @@ export default function Welcome() {
             {t("welcome.pick")}
           </button>
           <p className="mt-2 text-center text-[11.5px] text-faint">{t("welcome.dropHint")}</p>
+          <button
+            type="button"
+            className={`${btn} mt-2 w-full py-2 text-[13px]`}
+            disabled={sampleBusy}
+            onClick={() => void trySample()}
+          >
+            {sampleBusy ? (
+              <LoaderCircle size={15} className="animate-spin" />
+            ) : (
+              <Sparkles size={15} />
+            )}
+            {sampleBusy ? t("welcome.sampleBusy") : t("welcome.sample")}
+          </button>
+          <p className="mt-2 text-center text-[11.5px] text-faint">{t("welcome.sampleHint")}</p>
           <button
             type="button"
             className="mx-auto mt-3 flex items-center gap-1.5 text-[12px] text-muted transition-colors hover:text-accent"

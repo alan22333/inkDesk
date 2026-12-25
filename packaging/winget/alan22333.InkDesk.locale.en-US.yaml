@@ -1,0 +1,22 @@
+PackageIdentifier: alan22333.InkDesk
+PackageVersion: 0.2.0
+PackageLocale: en-US
+Publisher: InkDesk contributors
+PublisherUrl: https://github.com/alan22333/inkDesk
+PackageName: InkDesk
+PackageUrl: https://github.com/alan22333/inkDesk
+License: MIT
+LicenseUrl: https://github.com/alan22333/inkDesk/blob/main/LICENSE
+ShortDescription: Local-first desktop studio for static blogs (Hexo, Hugo, Jekyll, Docusaurus, VitePress, Astro, Eleventy).
+Description: Write, configure, preview, analyse and deploy static blogs from one local desktop app. No account, no telemetry. Requires WebView2 Runtime, Node.js and Git for Windows for full functionality.
+Moniker: inkdesk
+Tags:
+  - hexo
+  - hugo
+  - jekyll
+  - static-site-generator
+  - markdown-editor
+  - blog
+  - git
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

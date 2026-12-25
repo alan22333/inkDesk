@@ -155,9 +155,12 @@ export const en: Record<string, string> = {
 
   "welcome.tagline": "Write calmly, publish with ease.",
   "welcome.description":
-    "InkDesk brings writing, configuration, local preview and publishing for Hexo, Hugo, Jekyll and Docusaurus blogs into one quiet desk. Your files never leave your computer.",
+    "InkDesk brings writing, configuration, local preview and publishing for Hexo, Hugo, Jekyll, Docusaurus, VitePress, Astro and Eleventy blogs into one quiet desk. Your files never leave your computer.",
   "welcome.pick": "Choose blog folder",
   "welcome.dropHint": "You can also drag a blog folder into this window",
+  "welcome.sample": "Try the sample blog",
+  "welcome.sampleHint": "No blog yet? Open the bundled Hexo sample site to try writing, preview and analytics",
+  "welcome.sampleBusy": "Preparing the sample blog…",
   "welcome.manual": "Not detected? Choose the engine manually",
   "welcome.manualTitle": "Choose engine manually",
   "welcome.manualDesc": "If a blog has an unusual layout and automatic detection does not recognise it, pick the engine it uses here.",
@@ -838,6 +841,7 @@ export const en: Record<string, string> = {
   "schedule.goDeploy": "Go to Deploy",
   "schedule.failedToast": "Scheduled publish failed: {{title}}",
   "schedule.fail.publish": "Could not publish this post",
+  "error.sample.dir": "The sample site path is occupied by a file. Remove it and try again.",
   "shortcuts.internalLink": "Type [[ to link another post",
   "shortcuts.slash": "Type / for slash commands",
 };

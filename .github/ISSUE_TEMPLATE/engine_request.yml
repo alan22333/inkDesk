@@ -1,0 +1,61 @@
+name: New engine adapter
+description: 请求支持一种新的静态博客引擎 / Request support for a static site generator
+title: "[Engine] "
+labels:
+  - enhancement
+  - help wanted
+body:
+  - type: input
+    id: engine
+    attributes:
+      label: Engine name / 引擎名称
+      placeholder: VuePress, Gatsby, Zola, ...
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Docs or repository / 文档或仓库地址
+      placeholder: https://...
+    validations:
+      required: true
+  - type: textarea
+    id: structure
+    attributes:
+      label: Site layout / 典型站点结构
+      description: 站点根目录里有哪些文件？文章、草稿、图片分别放在哪里？
+      placeholder: |
+        config file: _config.yml
+        posts: source/_posts
+        drafts: source/_drafts
+        images: source/images
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: commands
+    attributes:
+      label: Preview / build commands / 预览与构建命令
+      placeholder: |
+        preview: ...
+        build: ...
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: special
+    attributes:
+      label: Special rules / 特殊约定
+      description: Front Matter 格式、草稿语义、permalink、资源目录等
+      render: markdown
+    validations:
+      required: false
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to help implement or test this adapter / 我愿意参与实现或测试这个适配器
+          required: false
+        - label: I can provide a minimal sample site / 我可以提供一个最小示例站点
+          required: false

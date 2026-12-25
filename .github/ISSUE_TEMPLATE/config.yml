@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Usage questions & ideas / 使用问题与讨论
+    url: https://github.com/alan22333/inkDesk/discussions
+    about: Ask a question, share your blog built with InkDesk, or discuss an idea before opening an issue.
+  - name: Security report / 安全问题
+    url: https://github.com/alan22333/inkDesk/security/advisories/new
+    about: Please report vulnerabilities privately, not as a public issue.

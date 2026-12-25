@@ -3,6 +3,9 @@
 </p>
 <h1 align="center">InkDesk 墨案</h1>
 <p align="center">
+  <a href="README.en.md">English</a> · <strong>简体中文</strong>
+</p>
+<p align="center">
   <strong>静心写作，从容发布。</strong><br/>
   把静态博客的写作、配置、本地预览与 Git 部署收进同一张安静的书案。
 </p>
@@ -19,15 +22,10 @@
 <p align="center">所有文件都留在你自己的电脑上，不依赖任何在线服务。</p>
 
 <p align="center">
-  <img src="docs/screenshots/posts-light.png" width="48%" alt="文章列表（浅色）" />
-  <img src="docs/screenshots/editor-light.png" width="48%" alt="写作视图与实时预览" />
-</p>
-<p align="center">
-  <img src="docs/screenshots/settings-dark.png" width="48%" alt="设置与深色模式" />
-  <img src="docs/screenshots/preview-dark.png" width="48%" alt="本地预览与构建日志" />
+  <img src="docs/screenshots/demo.gif" width="720" alt="InkDesk 界面导览：文章列表、写作视图、写作分析与本地预览" />
 </p>
 
-<p align="center"><sub>文章列表 · 写作视图 · 设置与外观 · 本地预览与构建</sub></p>
+<p align="center"><sub>界面导览 · 文章列表 → 写作视图 → 写作分析 → 本地预览（截图轮播）</sub></p>
 
 ---
 
@@ -38,6 +36,40 @@
 - **改配置不伤注释** — 自研的 `yamlio` / `tomlio` 做节点级改写：只改你动过的那一项，注释、键顺序、缩进和其他字段尽量原样保留；不确定时还有带校验的原始 YAML / TOML 编辑器兜底。
 - **写入安全放在第一位** — 先备份、写临时文件、原子替换；删除进系统回收站并可一键撤销；历史版本可随时找回；不执行任何破坏性 Git 操作。
 - **离线、安静、不打扰** — 无账号、无遥测、无网络字体；中英文界面、浅色 / 深色 / 跟随系统外观；轻量 Go 内核 + React 前端。
+
+## 🎯 谁适合用 InkDesk
+
+- **已经有 Hexo / Hugo / Jekyll 等静态博客**，不想为了改一个配置项、发一篇文章去记一堆命令和文件约定的人。
+- **手头有一堆 Markdown 笔记**，想整理成自己的静态博客，但不想先花一个周末折腾主题和工具链的人。
+- **同时维护公众号 / 知乎专栏的技术作者**：Markdown 写一次，就能导出带内联样式的富文本，直接粘贴排版。
+- **在意数据归属的用户**：站点文件始终是本地普通文件，无账号、无遥测、无云端依赖，退出应用后也能照常用 Git 和习惯的编辑器接手。
+
+## ⚖️ 和其他工具相比
+
+| 能力 | InkDesk | Publii | VS Code + Front Matter | Typora / Obsidian |
+|---|---|---|---|---|
+| 直接接管已有的 Hexo / Hugo / Jekyll 等仓库 | ✅ 7 种引擎原生适配 | ⚠️ 以自有生成器与主题为主 | ✅ 依赖扩展与手工配置 | ❌ 纯编辑器 |
+| 可视化修改站点配置并保留注释 | ✅ 节点级改写 + 原始编辑器 | ⚠️ 部分配置 | ⚠️ 多数需手改文件 | ❌ |
+| 实时预览、公式、Mermaid、表格、内链、片段 | ✅ 内置 | ✅ 基础预览 | ✅ 需组合多个扩展 | ✅ 以编辑为主 |
+| 发布前体检、发布后验证、定时发布 | ✅ 内置 | ❌ | ❌ | ❌ |
+| 公众号 / 知乎富文本导出 | ✅ 三套排版主题、图片内嵌 | ❌ | ❌ | ⚠️ 复制受限 |
+| Git 提交 / 推送 / 同步与冲突处理 | ✅ 内置，无破坏性操作 | ✅ 可配置 | ✅ 需配合终端或扩展 | ❌ |
+| 本地优先、无账号、开源免费 | ✅ MIT | ✅ 开源 | ✅ | ⚠️ 许可与闭源情况不一 |
+
+> 以上为功能概览，基于各工具公开信息（2026-12），具体能力以各项目最新版本为准。
+
+## 🖼️ 界面预览
+
+<p align="center">
+  <img src="docs/screenshots/posts-light.png" width="48%" alt="文章列表（浅色）" />
+  <img src="docs/screenshots/editor-light.png" width="48%" alt="写作视图与实时预览" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/settings-dark.png" width="48%" alt="设置与深色模式" />
+  <img src="docs/screenshots/preview-dark.png" width="48%" alt="本地预览与构建日志" />
+</p>
+
+<p align="center"><sub>文章列表 · 写作视图 · 设置与外观 · 本地预览与构建</sub></p>
 
 ## 🚀 快速开始
 
@@ -64,6 +96,7 @@ open -a bin/inkdesk.app --args /path/to/your-blog
 ### 使用流程
 
 1. 启动 InkDesk，点击 **选择博客目录**，选中博客根目录（自动识别引擎类型）。
+   没有现成的博客？点击 **试用示例站点**，应用会在自己的设置目录里生成一个带 3 篇演示文章与 1 篇草稿的 Hexo 示例站点并立即打开；到「预览」页点一次「安装依赖」即可看到效果。
 2. 左侧窄导航切换：**文章 / 站点配置 / 主题配置 / 预览 / 部署 / 分析 / 设置**。
 3. 点文章进入全宽写作视图：左侧写 Markdown，右侧实时预览；顶部「去部署」会先保存再跳到部署页。
 4. 部署页：勾选更改 → 暂存 → 提交 → 推送。若仓库连了 Netlify，推送后会自动重新构建。
@@ -155,7 +188,7 @@ open -a bin/inkdesk.app --args /path/to/your-blog
 
 ### 跨平台
 
-macOS / Windows / Linux 共用同一套核心：Node 探测、回收站、控制台窗口隐藏、标题栏留白按平台适配；CI 在三平台运行内部测试与前端检查。Windows 试用版与验证清单见 [docs/platform.md](docs/platform.md)。
+macOS / Windows / Linux 共用同一套核心：Node 探测、回收站、控制台窗口隐藏、标题栏留白按平台适配；CI 在三平台运行内部测试与前端检查。打上 `v*` 标签后，[release.yml](.github/workflows/release.yml) 会自动在 macOS（arm64 / Intel）、Windows（x64）与 Linux（x64）构建打包并生成 `SHA256SUMS.txt`。Windows 试用版与验证清单见 [docs/platform.md](docs/platform.md)，Homebrew / Scoop / winget 的分发模板与步骤见 [packaging/README.md](packaging/README.md)。
 
 ## 🔒 数据安全
 
@@ -252,11 +285,14 @@ inkdesk/
 - [@alan22333](https://github.com/alan22333) — 作者与维护者
 - [Claude Code](https://claude.com/claude-code) — AI 结对编程助手（实现、测试与文档）
 
-## 🤝 贡献
+## 🤝 参与贡献
 
 - 新的博客引擎适配器：见 [docs/adapters.md](docs/adapters.md)，以 Hugo / Jekyll / Docusaurus / VitePress / Astro / Eleventy 的实现为参考。
 - 设计思路与架构：见 [docs/superpowers/specs/2026-12-23-inkdesk-design.md](docs/superpowers/specs/2026-12-23-inkdesk-design.md)。
-- 提交前请跑一遍上面的测试命令；欢迎 Issue 与 Pull Request。
+- 开发与测试约定、提交 PR 的步骤：见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+- 功能规划与下一步方向：见 [ROADMAP.md](ROADMAP.md)；版本变更见 [CHANGELOG.md](CHANGELOG.md)。
+- 使用中遇到问题或有想法：[Issues](https://github.com/alan22333/inkDesk/issues) 与 [Discussions](https://github.com/alan22333/inkDesk/discussions) 都欢迎；安全问题请按 [SECURITY.md](SECURITY.md) 私密报告。
+- 也可以只做一件小事：在 [Discussions 的 Showcase](https://github.com/alan22333/inkDesk/discussions) 里晒晒用 InkDesk 维护的博客，或者给项目点一个 Star，让更多写博客的人看到它。
 
 ## 📄 许可
 
@@ -264,8 +300,5 @@ inkdesk/
 
 ---
 
-### English (short)
+<p align="center"><sub>English README: <a href="README.en.md">README.en.md</a></sub></p>
 
-**InkDesk** is an open-source desktop studio for static blogs, built with **Go + Wails v3 + React/TypeScript**. Download the latest build from [GitHub Releases](https://github.com/alan22333/inkDesk/releases/latest) (macOS arm64, Windows x64) or build from source. It brings post management, a focused Markdown writing view with live KaTeX/code preview, comment-preserving visual editing of site configs, one-click local preview/build, pluggable image storage (local folder or PicGo-compatible HTTP upload), and safe Git commit & push into a single app — for **Hexo, Hugo, Jekyll, Docusaurus, VitePress, Astro and Eleventy** sites.
-
-Your files never leave your computer: every write is backed up and atomic, deleted posts go to the system Trash with undo, and Git commands never force-push, reset or discard work. Light / dark / system appearance, Chinese-first UI with English as a second language, runs offline. See the sections above for build steps (`wails3 build` / `wails3 package`) and engine adapter docs (`docs/adapters.md`).

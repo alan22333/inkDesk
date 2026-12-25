@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html,
+      body {
+        width: 1280px;
+        height: 640px;
+        overflow: hidden;
+        background: #f7f3ec;
+        color: #26221c;
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+          "Helvetica Neue", sans-serif;
+      }
+      body {
+        position: relative;
+        display: flex;
+        align-items: stretch;
+      }
+      .wash {
+        position: absolute;
+        inset: 0;
+        background:
+          radial-gradient(circle at 8% 0%, rgba(180, 67, 47, 0.13), transparent 42%),
+          radial-gradient(circle at 100% 100%, rgba(38, 34, 28, 0.08), transparent 46%);
+      }
+      .grid {
+        position: absolute;
+        inset: 0;
+        opacity: 0.35;
+        background-image: linear-gradient(rgba(38, 34, 28, 0.04) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(38, 34, 28, 0.04) 1px, transparent 1px);
+        background-size: 32px 32px;
+      }
+      .left {
+        position: relative;
+        z-index: 2;
+        width: 530px;
+        padding: 58px 0 48px 68px;
+        display: flex;
+        flex-direction: column;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+      }
+      .brand img {
+        width: 62px;
+        height: 62px;
+        border-radius: 15px;
+        box-shadow: 0 12px 28px rgba(38, 34, 28, 0.22);
+      }
+      .brand-name {
+        font-size: 30px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+      }
+      .brand-name span {
+        margin-left: 8px;
+        font-size: 21px;
+        font-weight: 400;
+        color: #857b6c;
+      }
+      .headline {
+        margin-top: 48px;
+        font-size: 54px;
+        line-height: 1.16;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+      }
+      .headline em {
+        font-style: normal;
+        color: #b4432f;
+      }
+      .sub {
+        margin-top: 20px;
+        font-size: 20px;
+        line-height: 1.6;
+        color: #5f574b;
+        max-width: 420px;
+      }
+      .engines {
+        margin-top: 30px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        max-width: 430px;
+      }
+      .pill {
+        padding: 5px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(38, 34, 28, 0.14);
+        background: rgba(255, 253, 248, 0.72);
+        font-size: 13.5px;
+        font-weight: 600;
+        color: #3e382f;
+        letter-spacing: 0.02em;
+      }
+      .pill.accent {
+        background: #b4432f;
+        border-color: #b4432f;
+        color: #fffdf8;
+      }
+      .foot {
+        margin-top: auto;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        font-size: 14px;
+        color: #857b6c;
+      }
+      .foot b {
+        color: #26221c;
+        font-weight: 600;
+      }
+      .dot {
+        width: 4px;
+        height: 4px;
+        border-radius: 50%;
+        background: #c9c0b1;
+      }
+      .shot-wrap {
+        position: relative;
+        z-index: 1;
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        padding-right: 40px;
+      }
+      .shot {
+        width: 720px;
+        border-radius: 16px;
+        border: 1px solid rgba(38, 34, 28, 0.12);
+        background: #fffdf8;
+        box-shadow: 0 34px 80px rgba(38, 34, 28, 0.24), 0 8px 20px rgba(38, 34, 28, 0.12);
+        transform: rotate(0.6deg);
+        overflow: hidden;
+      }
+      .shot-bar {
+        height: 30px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 14px;
+        background: rgba(247, 243, 236, 0.96);
+        border-bottom: 1px solid rgba(38, 34, 28, 0.09);
+      }
+      .shot-bar i {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: #d9d0c1;
+      }
+      .shot-bar i:first-child {
+        background: #b4432f;
+      }
+      .shot img {
+        display: block;
+        width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wash"></div>
+    <div class="grid"></div>
+    <div class="left">
+      <div class="brand">
+        <img src="../build/appicon.png" alt="InkDesk" />
+        <div class="brand-name">InkDesk<span>墨案</span></div>
+      </div>
+      <div class="headline">静心写作，<br /><em>从容发布。</em></div>
+      <div class="sub">
+        7 种静态博客引擎的本地工作台：写作、实时预览、发布体检、Git 部署与写作分析。
+      </div>
+      <div class="engines">
+        <span class="pill accent">Hexo</span>
+        <span class="pill">Hugo</span>
+        <span class="pill">Jekyll</span>
+        <span class="pill">Docusaurus</span>
+        <span class="pill">VitePress</span>
+        <span class="pill">Astro</span>
+        <span class="pill">Eleventy</span>
+      </div>
+      <div class="foot">
+        <b>开源免费</b><span class="dot"></span><span>本地优先</span><span class="dot"></span
+        ><span>无账号 · 无遥测</span>
+      </div>
+    </div>
+    <div class="shot-wrap">
+      <div class="shot">
+        <div class="shot-bar"><i></i><i></i><i></i></div>
+        <img src="screenshots/editor-light.png" alt="InkDesk 写作视图" />
+      </div>
+    </div>
+  </body>
+</html>

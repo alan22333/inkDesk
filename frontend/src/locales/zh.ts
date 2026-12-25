@@ -155,9 +155,12 @@ export const zh: Record<string, string> = {
 
   "welcome.tagline": "静心写作，从容发布。",
   "welcome.description":
-    "InkDesk 把 Hexo、Hugo、Jekyll、Docusaurus 等静态博客的写作、配置、本地预览与发布收进同一张书案。文件始终留在你自己的电脑上。",
+    "InkDesk 把 Hexo、Hugo、Jekyll、Docusaurus、VitePress、Astro 与 Eleventy 七种静态博客的写作、配置、本地预览与发布收进同一张书案。文件始终留在你自己的电脑上。",
   "welcome.pick": "选择博客目录",
   "welcome.dropHint": "也可以把博客文件夹直接拖进这个窗口",
+  "welcome.sample": "试用示例站点",
+  "welcome.sampleHint": "没有现成博客？打开内置的 Hexo 示例站点，体验写作、预览与分析",
+  "welcome.sampleBusy": "正在准备示例站点…",
   "welcome.manual": "自动识别不对？手动选择引擎",
   "welcome.manualTitle": "手动选择引擎",
   "welcome.manualDesc": "如果博客目录结构特殊、自动识别没有认出来，可以手动指定站点使用的引擎。",
@@ -773,6 +776,7 @@ export const zh: Record<string, string> = {
   "schedule.goDeploy": "去部署",
   "schedule.failedToast": "定时发布失败：{{title}}",
   "schedule.fail.publish": "无法发布这篇文章",
+  "error.sample.dir": "示例站点路径被同名文件占用了，请移除该文件后再试。",
   "shortcuts.internalLink": "输入 [[ 插入站内文章链接",
   "shortcuts.slash": "输入 / 打开斜杠命令",
 };
