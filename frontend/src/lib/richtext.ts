@@ -207,11 +207,10 @@ export function styleRichHtml(html: string, t: RichTheme): string {
   );
 
   // Images, horizontal rules and the footnotes section.
-  out = out.replace(
-    /<img([^>]*)>/g,
-    (_m, attrs: string) =>
-      `<img style="max-width:100%;height:auto;display:block;margin:0.8em auto;border-radius:6px;"${attrs}>`
-  );
+  out = out.replace(/<img([^>]*)>/g, (match, attrs: string) => {
+    if (/\bstyle\s*=/.test(attrs)) return match;
+    return `<img style="max-width:100%;height:auto;display:block;margin:0.8em auto;border-radius:6px;"${attrs}>`;
+  });
   out = out.replace(
     /<hr\s*\/?>/g,
     `<hr style="border:none;border-top:1px solid ${t.border};margin:1.6em 0;">`
@@ -310,15 +309,17 @@ export async function copyRichText(html: string, plain: string): Promise<boolean
     div.style.top = "0";
     div.style.opacity = "0";
     document.body.appendChild(div);
-    const range = document.createRange();
-    range.selectNodeContents(div);
     const sel = window.getSelection();
-    sel?.removeAllRanges();
-    sel?.addRange(range);
-    const ok = document.execCommand("copy");
-    sel?.removeAllRanges();
-    div.remove();
-    return ok;
+    try {
+      const range = document.createRange();
+      range.selectNodeContents(div);
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+      return document.execCommand("copy");
+    } finally {
+      sel?.removeAllRanges();
+      div.remove();
+    }
   } catch {
     return false;
   }

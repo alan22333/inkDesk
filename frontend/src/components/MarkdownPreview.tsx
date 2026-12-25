@@ -6,6 +6,36 @@ import { shouldResolveImageSrc } from "../lib/imageSrc";
 import { resolveSiteImage } from "../lib/siteImages";
 
 let mermaidSeq = 0;
+const mermaidCache = new Map<string, Promise<string>>();
+
+interface MermaidRenderer {
+  render(id: string, text: string): Promise<{ svg: string }>;
+}
+
+// Re-rendering every diagram while typing makes long documents with charts
+// laggy; identical diagram text for the same theme reuses the previous SVG.
+function renderMermaidCached(
+  mermaid: MermaidRenderer,
+  theme: string,
+  source: string
+): Promise<string> {
+  const key = `${theme}\n${source}`;
+  const hit = mermaidCache.get(key);
+  if (hit) return hit;
+  const id = `ink-mermaid-${++mermaidSeq}-${Date.now()}`;
+  const pending = mermaid
+    .render(id, source)
+    .then(({ svg }) => svg)
+    .catch((err) => {
+      mermaidCache.delete(key);
+      throw err;
+    });
+  if (mermaidCache.size >= 60) {
+    for (const old of Array.from(mermaidCache.keys()).slice(0, 20)) mermaidCache.delete(old);
+  }
+  mermaidCache.set(key, pending);
+  return pending;
+}
 
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -117,18 +147,18 @@ export function MarkdownPreview({
       mermaidNodes.push(host);
     }
     if (mermaidNodes.length > 0) {
+      const theme = isDarkTheme() ? "dark" : "default";
       void import("mermaid")
         .then(async ({ default: mermaid }) => {
           if (cancelled) return;
           mermaid.initialize({
             startOnLoad: false,
             securityLevel: "strict",
-            theme: isDarkTheme() ? "dark" : "default",
+            theme,
           });
           for (const node of mermaidNodes) {
             try {
-              const id = `ink-mermaid-${++mermaidSeq}-${Date.now()}`;
-              const { svg } = await mermaid.render(id, node.textContent ?? "");
+              const svg = await renderMermaidCached(mermaid, theme, node.textContent ?? "");
               if (!cancelled && node.isConnected) node.innerHTML = svg;
             } catch {
               node.classList.add("md-mermaid-error");

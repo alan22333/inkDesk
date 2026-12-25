@@ -2,10 +2,11 @@ package service
 
 import (
 	"encoding/json"
-	"io"
+	"errors"
 	"log"
 	"net/http"
 	"strings"
+	"time"
 )
 
 // ClipServerAddr is the loopback address used by the browser clipping
@@ -64,8 +65,17 @@ func StartClipServer(core *Core) {
 		}
 		writeClipJSON(w, http.StatusOK, map[string]any{"ok": true, "path": detail.Path, "title": detail.Title})
 	})
+	srv := &http.Server{
+		Addr:              ClipServerAddr,
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    1 << 20,
+	}
 	go func() {
-		if err := http.ListenAndServe(ClipServerAddr, mux); err != nil {
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Printf("clip server: %v", err)
 		}
 	}()
@@ -89,5 +99,3 @@ func writeClipJSON(w http.ResponseWriter, status int, v any) {
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
 }
-
-var _ = io.EOF

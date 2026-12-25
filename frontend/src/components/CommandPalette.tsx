@@ -179,8 +179,12 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     if (settings) {
       const setAppearance = async (mode: string) => {
         applyAppearance(mode);
-        await updateSettings(settings.image, settings.language || "zh", mode);
-        toast("info", t(`settings.appearance.${mode}`));
+        try {
+          await updateSettings(settings.image, settings.language || "zh", mode);
+          toast("info", t(`settings.appearance.${mode}`));
+        } catch (e) {
+          showError(e);
+        }
       };
       actions.push(
         { id: "app-light", group: "palette.appearance", label: t("settings.appearance.light"), icon: Sun, run: () => setAppearance("light") },
@@ -194,7 +198,11 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         label: t("palette.language", { lang: nextLang === "zh" ? "简体中文" : "English" }),
         icon: Languages,
         run: async () => {
-          await updateSettings(settings.image, nextLang, settings.appearance || "system");
+          try {
+            await updateSettings(settings.image, nextLang, settings.appearance || "system");
+          } catch (e) {
+            showError(e);
+          }
         },
       });
     }

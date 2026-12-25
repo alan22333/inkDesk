@@ -3,7 +3,6 @@ package service
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -60,7 +59,10 @@ func loadScheduleFile(path string) (scheduleFile, error) {
 	}
 	if len(strings.TrimSpace(string(raw))) > 0 {
 		if err := json.Unmarshal(raw, &f); err != nil {
-			return scheduleFile{Sites: map[string][]ScheduledPost{}}, err
+			// Keep the unreadable file for inspection and start empty rather
+			// than breaking scheduled publishing until someone fixes it by hand.
+			_ = os.Rename(path, path+".bak")
+			return scheduleFile{Sites: map[string][]ScheduledPost{}}, nil
 		}
 	}
 	if f.Sites == nil {
@@ -78,7 +80,8 @@ func saveScheduleFile(path string, f scheduleFile) error {
 }
 
 func sortSchedules(list []ScheduledPost) []ScheduledPost {
-	out := append([]ScheduledPost(nil), list...)
+	out := make([]ScheduledPost, 0, len(list))
+	out = append(out, list...)
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].PublishAt != out[j].PublishAt {
 			return out[i].PublishAt < out[j].PublishAt
@@ -271,16 +274,4 @@ func (s *PostService) ProcessScheduled() (ScheduleRun, error) {
 	}
 	run.Scheduled = sortSchedules(remaining)
 	return run, nil
-}
-
-// scheduleError is used by tests to inspect the wrapped error code.
-func scheduleError(err error) string {
-	if err == nil {
-		return ""
-	}
-	var se *Error
-	if errors.As(err, &se) {
-		return se.Code
-	}
-	return fmt.Sprintf("%T", err)
 }

@@ -160,7 +160,8 @@ interface CodeEditorProps {
   lang: "markdown" | "yaml";
   readOnly?: boolean;
   onChange?: (value: string) => void;
-  onReady?: (view: EditorView) => void;
+  /** Receives the view when mounted and null when it is being destroyed. */
+  onReady?: (view: EditorView | null) => void;
   placeholder?: string;
   autoFocus?: boolean;
   className?: string;
@@ -222,6 +223,7 @@ export function CodeEditor({
     onReadyRef.current?.(view);
     if (autoFocus) view.focus();
     return () => {
+      onReadyRef.current?.(null);
       view.destroy();
     };
     // `doc` is intentionally read once: parents remount with a key to swap documents.

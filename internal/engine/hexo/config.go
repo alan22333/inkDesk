@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/alan22333/inkdesk/internal/engine"
 	"gopkg.in/yaml.v3"
 )
 
@@ -35,32 +36,40 @@ const (
 	defaultPermalink     = ":year/:month/:day/:title/"
 )
 
+var siteConfigCache engine.ConfigCache[siteConfig]
+
 func readSiteConfig(root string) siteConfig {
-	var c siteConfig
-	if name := siteConfigName(root); name != "" {
-		if data, err := os.ReadFile(filepath.Join(root, name)); err == nil {
-			_ = yaml.Unmarshal(data, &c)
+	files := []string{
+		filepath.Join(root, "_config.yml"),
+		filepath.Join(root, "_config.yaml"),
+	}
+	return siteConfigCache.Get(files, func() siteConfig {
+		var c siteConfig
+		if name := siteConfigName(root); name != "" {
+			if data, err := os.ReadFile(filepath.Join(root, name)); err == nil {
+				_ = yaml.Unmarshal(data, &c)
+			}
 		}
-	}
-	if c.SourceDir == "" {
-		c.SourceDir = "source"
-	}
-	if c.PublicDir == "" {
-		c.PublicDir = "public"
-	}
-	if c.NewPostName == "" {
-		c.NewPostName = defaultNewPostName
-	}
-	if c.DefaultLayout == "" {
-		c.DefaultLayout = defaultDefaultLayout
-	}
-	if c.DefaultCategory == "" {
-		c.DefaultCategory = defaultCategory
-	}
-	if c.Permalink == "" {
-		c.Permalink = defaultPermalink
-	}
-	return c
+		if c.SourceDir == "" {
+			c.SourceDir = "source"
+		}
+		if c.PublicDir == "" {
+			c.PublicDir = "public"
+		}
+		if c.NewPostName == "" {
+			c.NewPostName = defaultNewPostName
+		}
+		if c.DefaultLayout == "" {
+			c.DefaultLayout = defaultDefaultLayout
+		}
+		if c.DefaultCategory == "" {
+			c.DefaultCategory = defaultCategory
+		}
+		if c.Permalink == "" {
+			c.Permalink = defaultPermalink
+		}
+		return c
+	})
 }
 
 // siteConfigName returns the config file in root, preferring _config.yml.

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
+import { LoaderCircle } from "lucide-react";
 import { Events } from "@wailsio/runtime";
 import * as AppService from "../bindings/github.com/alan22333/inkdesk/internal/service/appservice";
 import * as PostService from "../bindings/github.com/alan22333/inkdesk/internal/service/postservice";
@@ -10,15 +11,18 @@ import { Sidebar } from "./components/Sidebar";
 import { CommandPalette } from "./components/CommandPalette";
 import { ShortcutsDialog } from "./components/ShortcutsDialog";
 import { Toasts } from "./components/Toasts";
-import ConfigPage from "./pages/ConfigPage";
-import AnalyticsPage from "./pages/AnalyticsPage";
-import DeployPage from "./pages/DeployPage";
-import EditorPage from "./pages/EditorPage";
 import PostsPage from "./pages/PostsPage";
-import PreviewPage from "./pages/PreviewPage";
-import SettingsPage from "./pages/SettingsPage";
-import Welcome from "./pages/Welcome";
 import { useApp } from "./store";
+
+// Heavy pages (CodeMirror, markdown preview, deploy panels…) are split into
+// their own chunks and loaded on first use, keeping initial startup small.
+const ConfigPage = lazy(() => import("./pages/ConfigPage"));
+const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage"));
+const DeployPage = lazy(() => import("./pages/DeployPage"));
+const EditorPage = lazy(() => import("./pages/EditorPage"));
+const PreviewPage = lazy(() => import("./pages/PreviewPage"));
+const SettingsPage = lazy(() => import("./pages/SettingsPage"));
+const Welcome = lazy(() => import("./pages/Welcome"));
 
 applyPlatform();
 
@@ -40,7 +44,10 @@ export default function App() {
   useEffect(() => {
     if (!site) return;
     let alive = true;
+    let inFlight = false;
     const run = async () => {
+      if (inFlight) return;
+      inFlight = true;
       try {
         const res = await PostService.ProcessScheduled();
         if (!alive || !res) return;
@@ -69,6 +76,8 @@ export default function App() {
         }
       } catch {
         // Site closed or transient failure: the next tick tries again.
+      } finally {
+        inFlight = false;
       }
     };
     void run();
@@ -180,9 +189,15 @@ export default function App() {
     );
   }
 
+  const fallback = (
+    <div className="flex h-screen items-center justify-center bg-paper text-faint">
+      <LoaderCircle size={18} className="animate-spin" />
+    </div>
+  );
+
   return (
     <>
-      {screen}
+      <Suspense fallback={fallback}>{screen}</Suspense>
       {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
       {helpOpen && <ShortcutsDialog onClose={() => setHelpOpen(false)} />}
       <Toasts />

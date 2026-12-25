@@ -125,11 +125,8 @@ export function SnippetsDialog({
 
   const insert = async () => {
     if (!editing || !onInsert || busy) return;
-    let target: Snippet | null = editing;
-    if (!editing.id || editing.name.trim() !== items.find((s) => s.id === editing.id)?.name || !savedId) {
-      // Save first so edits made in the dialog are what gets inserted.
-      target = await save();
-    }
+    // Persist the current form first so the inserted content matches the library.
+    const target = await save();
     if (target) onInsert(target.content, target);
   };
 

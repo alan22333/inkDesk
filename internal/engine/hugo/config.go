@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/BurntSushi/toml"
+	"github.com/alan22333/inkdesk/internal/engine"
 	"gopkg.in/yaml.v3"
 )
 
@@ -18,33 +19,41 @@ type siteConfig struct {
 	permalinks any
 }
 
+var configCache engine.ConfigCache[siteConfig]
+
 func readConfig(root string) siteConfig {
-	c := siteConfig{publishDir: "public"}
-	file := configFile(root)
-	if file == "" {
-		return c
+	files := make([]string, 0, len(configNames))
+	for _, name := range configNames {
+		files = append(files, filepath.Join(root, filepath.FromSlash(name)))
 	}
-	raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(file)))
-	if err != nil {
-		return c
-	}
-	var data map[string]any
-	if strings.HasSuffix(strings.ToLower(file), ".toml") {
-		if _, err := toml.Decode(string(raw), &data); err != nil {
+	return configCache.Get(files, func() siteConfig {
+		c := siteConfig{publishDir: "public"}
+		file := configFile(root)
+		if file == "" {
 			return c
 		}
-	} else if err := yaml.Unmarshal(raw, &data); err != nil {
+		raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(file)))
+		if err != nil {
+			return c
+		}
+		var data map[string]any
+		if strings.HasSuffix(strings.ToLower(file), ".toml") {
+			if _, err := toml.Decode(string(raw), &data); err != nil {
+				return c
+			}
+		} else if err := yaml.Unmarshal(raw, &data); err != nil {
+			return c
+		}
+		c.baseURL = asString(lookup(data, "baseURL"))
+		c.title = asString(lookup(data, "title"))
+		c.theme = asString(lookup(data, "theme"))
+		if v := asString(lookup(data, "publishDir")); v != "" {
+			c.publishDir = strings.TrimSuffix(v, "/")
+		}
+		c.uglyURLs = asBool(lookup(data, "uglyURLs"))
+		c.permalinks = lookup(data, "permalinks")
 		return c
-	}
-	c.baseURL = asString(lookup(data, "baseURL"))
-	c.title = asString(lookup(data, "title"))
-	c.theme = asString(lookup(data, "theme"))
-	if v := asString(lookup(data, "publishDir")); v != "" {
-		c.publishDir = strings.TrimSuffix(v, "/")
-	}
-	c.uglyURLs = asBool(lookup(data, "uglyURLs"))
-	c.permalinks = lookup(data, "permalinks")
-	return c
+	})
 }
 
 func lookup(m map[string]any, key string) any {

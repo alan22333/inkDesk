@@ -99,7 +99,18 @@ export const useApp = create<AppState>((set, get) => ({
   toast: (kind, text, hint, action) => {
     const id = nextToastId++;
     const item: Toast = { id, kind, text, hint, action };
-    set((s) => ({ toasts: [...s.toasts.slice(-3), item] }));
+    const prev = get().toasts;
+    const next = [...prev.slice(-3), item];
+    const kept = new Set(next.map((t) => t.id));
+    for (const old of prev) {
+      if (kept.has(old.id)) continue;
+      const timer = dismissTimers.get(old.id);
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+        dismissTimers.delete(old.id);
+      }
+    }
+    set({ toasts: next });
     const ms = action ? 12000 : kind === "error" ? 9000 : 4000;
     const timer = window.setTimeout(() => get().dismiss(id), ms);
     dismissTimers.set(id, timer);

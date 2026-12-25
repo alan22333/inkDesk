@@ -48,7 +48,10 @@ func readSnippetFile(path string) ([]Snippet, error) {
 	var f snippetFile
 	if len(strings.TrimSpace(string(raw))) > 0 {
 		if err := json.Unmarshal(raw, &f); err != nil {
-			return nil, err
+			// Preserve the damaged file and fall back to an empty library
+			// (Snippets reseeds defaults) instead of making the dialog unusable.
+			_ = os.Rename(path, path+".bak")
+			return nil, nil
 		}
 	}
 	if f.Snippets == nil {

@@ -211,7 +211,8 @@ func (s *PostService) walkMarkdown(site *openSite, dir string, kind postKind) []
 		if err != nil {
 			return nil
 		}
-		out = append(out, s.summarize(site, filepath.ToSlash(relOS), kind))
+		info, _ := d.Info()
+		out = append(out, s.summarize(site, filepath.ToSlash(relOS), kind, info))
 		return nil
 	})
 	return out
@@ -222,16 +223,22 @@ func isPostFile(name string) bool {
 	return strings.HasSuffix(lower, ".md") || strings.HasSuffix(lower, ".markdown")
 }
 
-func (s *PostService) summarize(site *openSite, rel string, kind postKind) PostSummary {
+func (s *PostService) summarize(site *openSite, rel string, kind postKind, info fs.FileInfo) PostSummary {
 	sum := PostSummary{Path: rel, Draft: kind == kindDraft, Page: kind == kindPage, Tags: []string{}, Categories: []string{}, Warnings: []post.Warning{}}
+	if info != nil {
+		sum.Size = info.Size()
+		sum.ModTime = info.ModTime().UnixMilli()
+	}
 	raw, err := os.ReadFile(site.abs(rel))
 	if err != nil {
 		sum.Broken = "无法读取文件: " + err.Error()
 		return sum
 	}
-	if fi, err := os.Stat(site.abs(rel)); err == nil {
-		sum.Size = fi.Size()
-		sum.ModTime = fi.ModTime().UnixMilli()
+	if info == nil {
+		if fi, err := os.Stat(site.abs(rel)); err == nil {
+			sum.Size = fi.Size()
+			sum.ModTime = fi.ModTime().UnixMilli()
+		}
 	}
 	p, err := parsePost(site.eng, raw)
 	if err != nil {

@@ -70,43 +70,48 @@ type siteConfig struct {
 	markdown    string
 }
 
+var configCache engine.ConfigCache[siteConfig]
+
 func readConfig(root string) siteConfig {
-	c := siteConfig{source: ".", destination: "_site"}
-	b, err := os.ReadFile(filepath.Join(root, "_config.yml"))
-	if err != nil {
+	file := filepath.Join(root, "_config.yml")
+	return configCache.Get([]string{file}, func() siteConfig {
+		c := siteConfig{source: ".", destination: "_site"}
+		b, err := os.ReadFile(file)
+		if err != nil {
+			return c
+		}
+		var data map[string]any
+		if yaml.Unmarshal(b, &data) != nil {
+			return c
+		}
+		str := func(key string) string {
+			if v, ok := data[key].(string); ok {
+				return strings.TrimSpace(v)
+			}
+			return ""
+		}
+		c.title = str("title")
+		c.description = str("description")
+		c.url = str("url")
+		c.baseurl = str("baseurl")
+		c.permalink = str("permalink")
+		c.theme = str("theme")
+		c.timezone = str("timezone")
+		c.markdown = str("markdown")
+		if s := str("source"); s != "" && s != "./" {
+			c.source = strings.Trim(strings.TrimPrefix(s, "./"), "/")
+			if c.source == "" {
+				c.source = "."
+			}
+		}
+		if d := str("destination"); d != "" {
+			c.destination = strings.Trim(strings.TrimPrefix(d, "./"), "/")
+			if c.destination == "" {
+				c.destination = "_site"
+			}
+		}
 		return c
-	}
-	var data map[string]any
-	if yaml.Unmarshal(b, &data) != nil {
-		return c
-	}
-	str := func(key string) string {
-		if v, ok := data[key].(string); ok {
-			return strings.TrimSpace(v)
-		}
-		return ""
-	}
-	c.title = str("title")
-	c.description = str("description")
-	c.url = str("url")
-	c.baseurl = str("baseurl")
-	c.permalink = str("permalink")
-	c.theme = str("theme")
-	c.timezone = str("timezone")
-	c.markdown = str("markdown")
-	if s := str("source"); s != "" && s != "./" {
-		c.source = strings.Trim(strings.TrimPrefix(s, "./"), "/")
-		if c.source == "" {
-			c.source = "."
-		}
-	}
-	if d := str("destination"); d != "" {
-		c.destination = strings.Trim(strings.TrimPrefix(d, "./"), "/")
-		if c.destination == "" {
-			c.destination = "_site"
-		}
-	}
-	return c
+	})
 }
 
 func (c siteConfig) sourcePrefix() string {

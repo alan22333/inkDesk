@@ -345,3 +345,28 @@ func TestSnippets(t *testing.T) {
 		t.Errorf("reload snippets = %+v, %v", again, err)
 	}
 }
+
+func TestCorruptScheduleAndSnippetFilesRecover(t *testing.T) {
+	a, _ := newTestApp(t)
+	schedPath := filepath.Join(a.st.Dir(), "schedules.json")
+	if err := os.WriteFile(schedPath, []byte("{not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if list, err := a.posts.Schedules(); err != nil || len(list) != 0 {
+		t.Fatalf("Schedules after corrupt file = %+v, %v", list, err)
+	}
+	if _, err := os.Stat(schedPath + ".bak"); err != nil {
+		t.Errorf("corrupt schedule file not kept: %v", err)
+	}
+
+	snipPath := filepath.Join(a.st.Dir(), "snippets.json")
+	if err := os.WriteFile(snipPath, []byte("broken"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if list, err := a.app.Snippets(); err != nil || len(list) != 2 {
+		t.Fatalf("Snippets after corrupt file = %+v, %v", list, err)
+	}
+	if _, err := os.Stat(snipPath + ".bak"); err != nil {
+		t.Errorf("corrupt snippets file not kept: %v", err)
+	}
+}

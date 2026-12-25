@@ -77,6 +77,9 @@ describe("rich text rendering", () => {
     expect(plain).toContain('src="raw.png"');
     expect(plain).toContain('alt="raw"');
     expect(plain).toContain("max-width:100%");
+    const withStyle = renderRichHtml('<img src="a.png" style="border:0" alt="s">', theme);
+    expect(withStyle).toContain('style="border:0"');
+    expect(withStyle).not.toContain("max-width:100%");
     const html = await renderRichText("![a](./missing.png)", theme, {
       resolveImage: async () => null,
     });
