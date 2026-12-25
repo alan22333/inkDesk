@@ -64,7 +64,7 @@ open -a bin/inkdesk.app --args /path/to/your-blog
 ### 使用流程
 
 1. 启动 InkDesk，点击 **选择博客目录**，选中博客根目录（自动识别引擎类型）。
-2. 左侧窄导航切换：**文章 / 站点配置 / 主题配置 / 预览 / 部署 / 设置**。
+2. 左侧窄导航切换：**文章 / 站点配置 / 主题配置 / 预览 / 部署 / 分析 / 设置**。
 3. 点文章进入全宽写作视图：左侧写 Markdown，右侧实时预览；顶部「去部署」会先保存再跳到部署页。
 4. 部署页：勾选更改 → 暂存 → 提交 → 推送。若仓库连了 Netlify，推送后会自动重新构建。
 
@@ -103,6 +103,17 @@ open -a bin/inkdesk.app --args /path/to/your-blog
 
 - 侧栏「分析」页：KPI 卡片（已发布文章、累计字数、连续写作天数、草稿箱）、月度文章/字数趋势面积图（悬停查看每月数据、可切换指标）、一年写作热力图（Git 提交活动、连续/最长连续/活跃天数）、高频标签与分类排行。
 - 内容日历：按月查看已发布、草稿、未发布与待发布（未来日期）文章，点击即可打开编辑；侧栏列出草稿箱（按修改时间与距今天数）和待发布日程。
+
+<p align="center">
+  <img src="docs/screenshots/analytics-light.png" width="48%" alt="写作分析总览：KPI 卡片、月度趋势与标签分类排行（浅色）" />
+  <img src="docs/screenshots/analytics-dark.png" width="48%" alt="写作分析总览：KPI 卡片、月度趋势与标签分类排行（深色）" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/analytics-light-calendar.png" width="48%" alt="一年写作热力图与内容日历（浅色）" />
+  <img src="docs/screenshots/analytics-calendar-dark.png" width="48%" alt="一年写作热力图与内容日历（深色）" />
+</p>
+
+<p align="center"><sub>写作分析总览 · 一年写作热力图与内容日历（浅色 / 深色）</sub></p>
 
 ### 配置
 
