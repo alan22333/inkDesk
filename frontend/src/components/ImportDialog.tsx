@@ -7,10 +7,11 @@ import * as PostService from "../../bindings/github.com/alan22333/inkdesk/intern
 import type { ImportResult, PostDetail } from "../../bindings/github.com/alan22333/inkdesk/internal/service/models";
 import { showError } from "../actions";
 import { errorInfo, type ErrorInfo } from "../lib/errors";
-import { btn, btnPrimary, input, select } from "../lib/ui";
+import { btn, btnPrimary, input } from "../lib/ui";
 import { useApp } from "../store";
 import { ErrorBox } from "./ErrorBox";
 import { Modal } from "./Modal";
+import { Select } from "./Select";
 
 type Tab = "url" | "folder" | "clipboard";
 
@@ -194,10 +195,15 @@ export function ImportDialog({
           </div>
           <label className="flex items-center gap-2 text-[12px] text-muted">
             <span>{t("import.target")}</span>
-            <select value={layout} onChange={(e) => setLayout(e.target.value)} className={select}>
-              <option value="draft">{t("create.layoutDraft")}</option>
-              <option value="post">{t("create.layoutPost")}</option>
-            </select>
+            <Select
+              value={layout}
+              onChange={setLayout}
+              ariaLabel={t("import.target")}
+              options={[
+                { value: "draft", label: t("create.layoutDraft") },
+                { value: "post", label: t("create.layoutPost") },
+              ]}
+            />
           </label>
           <button
             type="button"

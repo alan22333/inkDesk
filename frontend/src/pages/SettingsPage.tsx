@@ -30,9 +30,10 @@ import { openSitePath, showError, updateSettings } from "../actions";
 import { applyAppearance } from "../lib/appearance";
 import { BackupDialog } from "../components/BackupDialog";
 import { ErrorBox } from "../components/ErrorBox";
+import { Select } from "../components/Select";
 import { errorInfo, translateOr, type ErrorInfo } from "../lib/errors";
 import { headersToMap, imageDirFor, imageSettingsKey, mapToHeaders } from "../lib/settings";
-import { btn, btnPrimary, card, iconBtn, input, inputBase, select } from "../lib/ui";
+import { btn, btnPrimary, card, iconBtn, input, inputBase } from "../lib/ui";
 import { useApp } from "../store";
 
 const APPEARANCES: { value: string; key: string; icon: LucideIcon }[] = [
@@ -318,14 +319,16 @@ export default function SettingsPage() {
                 {t("settings.languageDesc")}
               </p>
             </div>
-            <select
+            <Select
               value={language}
-              onChange={(e) => void changeLanguage(e.target.value)}
-              className={`${select} min-w-[180px]`}
-            >
-              <option value="zh">简体中文</option>
-              <option value="en">English</option>
-            </select>
+              onChange={(v) => void changeLanguage(v)}
+              ariaLabel={t("settings.language")}
+              className="min-w-[180px]"
+              options={[
+                { value: "zh", label: "简体中文" },
+                { value: "en", label: "English" },
+              ]}
+            />
           </div>
         </section>
 

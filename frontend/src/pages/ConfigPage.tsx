@@ -5,6 +5,7 @@ import { showError } from "../actions";
 import * as AppService from "../../bindings/github.com/alan22333/inkdesk/internal/service/appservice";
 import { CodeEditor } from "../components/CodeEditor";
 import { ErrorBox } from "../components/ErrorBox";
+import { Select } from "../components/Select";
 import * as ConfigService from "../../bindings/github.com/alan22333/inkdesk/internal/service/configservice";
 import type {
   ConfigFile,
@@ -13,7 +14,7 @@ import type {
 import { FieldType } from "../../bindings/github.com/alan22333/inkdesk/internal/engine/models";
 import type { Field } from "../../bindings/github.com/alan22333/inkdesk/internal/engine/models";
 import { errorInfo, type ErrorInfo } from "../lib/errors";
-import { badge, btn, btnPrimary, iconBtn, input, inputBase, select } from "../lib/ui";
+import { badge, btn, btnPrimary, iconBtn, input, inputBase } from "../lib/ui";
 import { useApp } from "../store";
 
 interface Pair {
@@ -146,19 +147,18 @@ function SelectControl({
 }) {
   const options = field.options ?? [];
   const known = options.some((o) => o.value === value);
+  const opts = [
+    ...(known ? [] : [{ value, label: value || "—" }]),
+    ...options.map((o) => ({ value: o.value, label: o.label || o.value })),
+  ];
   return (
-    <select
+    <Select
       value={value}
-      onChange={(e) => onCommit(e.target.value)}
-      className={`${select} min-w-[220px]`}
-    >
-      {!known && <option value={value}>{value || "—"}</option>}
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label || o.value}
-        </option>
-      ))}
-    </select>
+      onChange={onCommit}
+      options={opts}
+      ariaLabel={field.label}
+      className="min-w-[220px]"
+    />
   );
 }
 

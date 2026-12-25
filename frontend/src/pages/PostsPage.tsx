@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  ArrowUpDown,
   Copy,
   ExternalLink,
   FileText,
+  Folder,
   FolderOpen,
   Import,
   FolderTree,
@@ -30,21 +32,24 @@ import type {
 import { showError } from "../actions";
 import { ErrorBox } from "../components/ErrorBox";
 import { Modal } from "../components/Modal";
+import { Select, type SelectOption } from "../components/Select";
 import { ImportDialog } from "../components/ImportDialog";
 import { TaxonomyDialog } from "../components/TaxonomyDialog";
 import { errorInfo, translateOr, type ErrorInfo } from "../lib/errors";
 import {
   allCategories,
   allTags,
+  categoryCounts,
   categoryPath,
   filterPosts,
   postStatus,
   sortPosts,
+  tagCounts,
   type SortKey,
   type StatusFilter,
 } from "../lib/posts";
 import { fromInputDate, nowDate, toInputDate } from "../lib/frontmatter";
-import { badge, btn, btnDanger, btnPrimary, iconBtn, input, inputBase, select } from "../lib/ui";
+import { badge, btn, btnDanger, btnPrimary, iconBtn, input, inputBase } from "../lib/ui";
 import { useApp } from "../store";
 
 const GRID = "grid-cols-[20px_minmax(0,1fr)_132px_72px_84px_128px]";
@@ -54,8 +59,6 @@ const PAGE_SIZE = 50;
 const STATUSES: StatusFilter[] = ["all", "published", "draft", "unpublished"];
 
 const SORTS: SortKey[] = ["date_desc", "date_asc", "title", "modTime"];
-
-const selectCls = select;
 
 function statusBadgeClass(st: ReturnType<typeof postStatus>): string {
   if (st === "published") return "bg-ok-soft text-ok";
@@ -340,17 +343,19 @@ function CreateDialog({
         </div>
         <label className="block">
           <span className="mb-1 block text-[12px] text-muted">{t("create.layout")}</span>
-          <select
+          <Select
             value={layout}
-            onChange={(e) => setLayout(e.target.value)}
-            className={input}
-          >
-            <option value="post">{t("create.layoutPost")}</option>
-            <option value="draft">{t("create.layoutDraft")}</option>
-            {engine !== "docusaurus" && (
-              <option value="page">{t("create.layoutPage")}</option>
-            )}
-          </select>
+            onChange={setLayout}
+            ariaLabel={t("create.layout")}
+            className="w-full"
+            options={[
+              { value: "post", label: t("create.layoutPost") },
+              { value: "draft", label: t("create.layoutDraft") },
+              ...(engine !== "docusaurus"
+                ? [{ value: "page", label: t("create.layoutPage") }]
+                : []),
+            ]}
+          />
           <span className="mt-1 block text-[11px] text-faint">{t("create.layoutHint")}</span>
         </label>
         {preview && (
@@ -772,6 +777,26 @@ export default function PostsPage() {
 
   const cats = useMemo(() => allCategories(posts ?? []), [posts]);
   const tags = useMemo(() => allTags(posts ?? []), [posts]);
+  const catCounts = useMemo(() => categoryCounts(posts ?? []), [posts]);
+  const tagCount = useMemo(() => tagCounts(posts ?? []), [posts]);
+  const catOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: "", label: t("posts.allCategories"), count: posts?.length ?? 0 },
+      ...cats.map((c) => ({ value: c, label: c, count: catCounts[c] ?? 0 })),
+    ],
+    [cats, catCounts, posts, t]
+  );
+  const tagOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: "", label: t("posts.allTags"), count: posts?.length ?? 0 },
+      ...tags.map((tg) => ({ value: tg, label: tg, count: tagCount[tg] ?? 0 })),
+    ],
+    [tags, tagCount, posts, t]
+  );
+  const sortOptions = useMemo<SelectOption[]>(
+    () => SORTS.map((s) => ({ value: s, label: t(`posts.sort.${s}`) })),
+    [t]
+  );
   const filtered = useMemo(
     () =>
       sortPosts(
@@ -789,6 +814,7 @@ export default function PostsPage() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if (creating || renaming || deleting || confirmBulkDelete) return;
       if (e.metaKey || e.ctrlKey) {
         if (e.altKey) return;
@@ -1076,37 +1102,40 @@ export default function PostsPage() {
             </button>
           ))}
         </div>
-        <select
+        <Select
           value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          className={selectCls}
-        >
-          <option value="">{t("posts.allCategories")}</option>
-          {cats.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
-        <select value={tag} onChange={(e) => setTag(e.target.value)} className={selectCls}>
-          <option value="">{t("posts.allTags")}</option>
-          {tags.map((tg) => (
-            <option key={tg} value={tg}>
-              {tg}
-            </option>
-          ))}
-        </select>
-        <select
+          onChange={setCategory}
+          options={catOptions}
+          icon={Folder}
+          size="sm"
+          clearable
+          clearLabel={t("select.clear")}
+          ariaLabel={t("select.filterCategory")}
+          searchPlaceholder={t("select.searchCategory")}
+          emptyText={t("select.empty")}
+        />
+        <Select
+          value={tag}
+          onChange={setTag}
+          options={tagOptions}
+          icon={Tags}
+          size="sm"
+          clearable
+          clearLabel={t("select.clear")}
+          ariaLabel={t("select.filterTag")}
+          searchPlaceholder={t("select.searchTag")}
+          emptyText={t("select.empty")}
+        />
+        <Select
           value={sort}
-          onChange={(e) => setSort(e.target.value as SortKey)}
-          className={`${selectCls} ml-auto`}
-        >
-          {SORTS.map((s) => (
-            <option key={s} value={s}>
-              {t(`posts.sort.${s}`)}
-            </option>
-          ))}
-        </select>
+          onChange={(v) => setSort(v as SortKey)}
+          options={sortOptions}
+          icon={ArrowUpDown}
+          size="sm"
+          ariaLabel={t("select.sort")}
+          popoverWidth={200}
+          className="ml-auto"
+        />
       </div>
 
       {selected.size > 0 && (

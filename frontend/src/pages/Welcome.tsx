@@ -6,8 +6,9 @@ import type { RecentSite } from "../../bindings/github.com/alan22333/inkdesk/int
 import { openSiteAs, openSitePath, pickAndOpenSite, showError } from "../actions";
 import { BrandMark } from "../components/BrandMark";
 import { Modal } from "../components/Modal";
+import { Select } from "../components/Select";
 import { translateOr } from "../lib/errors";
-import { btn, btnPrimary, select } from "../lib/ui";
+import { btn, btnPrimary } from "../lib/ui";
 
 export default function Welcome() {
   const { t } = useTranslation();
@@ -145,13 +146,16 @@ export default function Welcome() {
           <p className="text-[12.5px] leading-relaxed text-muted">{t("welcome.manualDesc")}</p>
           <label className="mt-3 block">
             <span className="mb-1 block text-[12px] text-muted">{t("welcome.engine")}</span>
-            <select value={engine} onChange={(e) => setEngine(e.target.value)} className={`${select} w-full`}>
-              {engines.map((id) => (
-                <option key={id} value={id}>
-                  {translateOr(t, `engine.${id}`, id)}
-                </option>
-              ))}
-            </select>
+            <Select
+              value={engine}
+              onChange={setEngine}
+              ariaLabel={t("welcome.engine")}
+              className="w-full"
+              options={engines.map((id) => ({
+                value: id,
+                label: translateOr(t, `engine.${id}`, id),
+              }))}
+            />
           </label>
           <div className="mt-4 flex justify-end gap-2">
             <button type="button" className={btn} onClick={() => setManual(false)}>

@@ -3,10 +3,12 @@ import type { PostSummary } from "../../bindings/github.com/alan22333/inkdesk/in
 import {
   allCategories,
   allTags,
+  categoryCounts,
   categoryPath,
   filterPosts,
   postStatus,
   sortPosts,
+  tagCounts,
 } from "./posts";
 
 function p(partial: Partial<PostSummary>): PostSummary {
@@ -186,5 +188,15 @@ describe("categories and tags", () => {
   it("formats a category path", () => {
     expect(categoryPath(posts[2])).toBe("技术 / Go / 面试");
     expect(categoryPath(posts[3])).toBe("技术");
+  });
+
+  it("counts posts per category chain and per tag", () => {
+    expect(categoryCounts(posts)).toEqual({
+      技术: 3,
+      "技术 / Go": 2,
+      "技术 / Go / 面试": 1,
+      随笔: 1,
+    });
+    expect(tagCounts(posts)).toEqual({ Go: 2, 入门: 1, 生活: 1, TS: 1 });
   });
 });

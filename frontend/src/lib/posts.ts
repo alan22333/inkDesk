@@ -108,3 +108,30 @@ export function allTags(posts: PostSummary[]): string[] {
   for (const p of posts) for (const tag of p.tags ?? []) if (tag) set.add(tag);
   return Array.from(set).sort((a, b) => a.localeCompare(b, "zh-CN"));
 }
+
+/** How many posts fall under each category chain (a post counts once per chain level). */
+export function categoryCounts(posts: PostSummary[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const p of posts) {
+    const parts = p.categories ?? [];
+    for (let i = 1; i <= parts.length; i++) {
+      const chain = parts.slice(0, i).join(" / ");
+      counts[chain] = (counts[chain] ?? 0) + 1;
+    }
+  }
+  return counts;
+}
+
+/** How many posts carry each tag (duplicate tags on one post count once). */
+export function tagCounts(posts: PostSummary[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const p of posts) {
+    const seen = new Set<string>();
+    for (const tag of p.tags ?? []) {
+      if (!tag || seen.has(tag)) continue;
+      seen.add(tag);
+      counts[tag] = (counts[tag] ?? 0) + 1;
+    }
+  }
+  return counts;
+}
