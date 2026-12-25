@@ -775,23 +775,34 @@ export default function PostsPage() {
     setActiveIndex(-1);
   }, [query, status, category, tag, sort]);
 
-  const cats = useMemo(() => allCategories(posts ?? []), [posts]);
-  const tags = useMemo(() => allTags(posts ?? []), [posts]);
-  const catCounts = useMemo(() => categoryCounts(posts ?? []), [posts]);
-  const tagCount = useMemo(() => tagCounts(posts ?? []), [posts]);
+  const allPosts = useMemo(() => posts ?? [], [posts]);
+  const cats = useMemo(() => allCategories(allPosts), [allPosts]);
+  const tags = useMemo(() => allTags(allPosts), [allPosts]);
+  // Facet counts keep every other active filter but ignore the filter they belong to,
+  // so the number next to an option matches the rows you get after choosing it.
+  const catFacetPosts = useMemo(
+    () => filterPosts(allPosts, { query, status, tag, bodyMatches }),
+    [allPosts, query, status, tag, bodyMatches]
+  );
+  const tagFacetPosts = useMemo(
+    () => filterPosts(allPosts, { query, status, category, bodyMatches }),
+    [allPosts, query, status, category, bodyMatches]
+  );
+  const catCounts = useMemo(() => categoryCounts(catFacetPosts), [catFacetPosts]);
+  const tagCount = useMemo(() => tagCounts(tagFacetPosts), [tagFacetPosts]);
   const catOptions = useMemo<SelectOption[]>(
     () => [
-      { value: "", label: t("posts.allCategories"), count: posts?.length ?? 0 },
+      { value: "", label: t("posts.allCategories"), count: catFacetPosts.length },
       ...cats.map((c) => ({ value: c, label: c, count: catCounts[c] ?? 0 })),
     ],
-    [cats, catCounts, posts, t]
+    [cats, catCounts, catFacetPosts.length, t]
   );
   const tagOptions = useMemo<SelectOption[]>(
     () => [
-      { value: "", label: t("posts.allTags"), count: posts?.length ?? 0 },
+      { value: "", label: t("posts.allTags"), count: tagFacetPosts.length },
       ...tags.map((tg) => ({ value: tg, label: tg, count: tagCount[tg] ?? 0 })),
     ],
-    [tags, tagCount, posts, t]
+    [tags, tagCount, tagFacetPosts.length, t]
   );
   const sortOptions = useMemo<SelectOption[]>(
     () => SORTS.map((s) => ({ value: s, label: t(`posts.sort.${s}`) })),

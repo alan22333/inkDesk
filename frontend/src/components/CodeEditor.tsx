@@ -14,6 +14,7 @@ import { markdown } from "@codemirror/lang-markdown";
 import { yaml } from "@codemirror/lang-yaml";
 import { autocompletion, type CompletionContext } from "@codemirror/autocomplete";
 import i18n from "../i18n";
+import { matchesSlashQuery } from "../lib/slash";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { tags as t } from "@lezer/highlight";
 
@@ -59,36 +60,53 @@ function slashCompletions(context: CompletionContext) {
       selection: { anchor: f + offset },
     });
   };
+  const commands = [
+    { label: i18n.t("slash.h2"), aliases: ["h2", "heading", "title"], apply: insert("## ") },
+    { label: i18n.t("slash.h3"), aliases: ["h3", "heading", "title"], apply: insert("### ") },
+    {
+      label: i18n.t("slash.task"),
+      aliases: ["task", "todo", "checkbox"],
+      apply: insert("- [ ] "),
+    },
+    { label: i18n.t("slash.quote"), aliases: ["quote", "blockquote"], apply: insert("> ") },
+    { label: i18n.t("slash.ul"), aliases: ["ul", "bullet", "list"], apply: insert("- ") },
+    {
+      label: i18n.t("slash.ol"),
+      aliases: ["ol", "ordered", "numbered", "list"],
+      apply: insert("1. "),
+    },
+    {
+      label: i18n.t("slash.codeblock"),
+      aliases: ["code", "codeblock", "fence"],
+      apply: insert("```\n\n```", 4),
+    },
+    {
+      label: i18n.t("slash.table"),
+      aliases: ["table"],
+      apply: insert("| 列 1 | 列 2 |\n| --- | --- |\n| 内容 | 内容 |"),
+    },
+    {
+      label: i18n.t("slash.image"),
+      aliases: ["image", "img", "picture"],
+      apply: insert("![alt](url)", 2),
+    },
+    {
+      label: i18n.t("slash.divider"),
+      aliases: ["divider", "hr", "separator"],
+      apply: insert("\n---\n"),
+    },
+  ];
+  const options = commands
+    .filter((c) => matchesSlashQuery(c.label, c.aliases, match[1]))
+    .map((c) => ({ label: c.label, apply: c.apply }));
+  if (options.length === 0) return null;
   return {
     from,
+    // Options are filtered above, including English aliases, so CodeMirror's
+    // built-in label filter stays off to keep our command order.
+    filter: false,
     validFor: /^[^\s]*$/,
-    options: [
-      { label: i18n.t("slash.h2"), apply: insert("## ") },
-      { label: i18n.t("slash.h3"), apply: insert("### ") },
-      {
-        label: i18n.t("slash.task"),
-        apply: insert("- [ ] "),
-      },
-      { label: i18n.t("slash.quote"), apply: insert("> ") },
-      { label: i18n.t("slash.ul"), apply: insert("- ") },
-      { label: i18n.t("slash.ol"), apply: insert("1. ") },
-      {
-        label: i18n.t("slash.codeblock"),
-        apply: insert("```\n\n```", 4),
-      },
-      {
-        label: i18n.t("slash.table"),
-        apply: insert("| 列 1 | 列 2 |\n| --- | --- |\n| 内容 | 内容 |"),
-      },
-      {
-        label: i18n.t("slash.image"),
-        apply: insert("![alt](url)", 2),
-      },
-      {
-        label: i18n.t("slash.divider"),
-        apply: insert("\n---\n"),
-      },
-    ],
+    options,
   };
 }
 

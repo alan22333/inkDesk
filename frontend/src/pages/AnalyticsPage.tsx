@@ -18,6 +18,7 @@ import type {
   PostSummary,
 } from "../../bindings/github.com/alan22333/inkdesk/internal/service/models";
 import { errorInfo, type ErrorInfo } from "../lib/errors";
+import { niceAxis } from "../lib/chart";
 import { card, iconBtn, btn } from "../lib/ui";
 import { useApp } from "../store";
 
@@ -95,6 +96,9 @@ function TrendChart({ data, metric }: { data: Analytics; metric: Metric }) {
   const months = data.monthly ?? [];
   const values = months.map((m) => (metric === "posts" ? m.posts : m.words));
   const max = Math.max(1, ...values);
+  const axis = niceAxis(max);
+  const yMax = axis.max;
+  const yTicks = axis.ticks;
   const W = 760;
   const H = 240;
   const padX = 22;
@@ -104,7 +108,7 @@ function TrendChart({ data, metric }: { data: Analytics; metric: Metric }) {
   const stepX = months.length > 1 ? (W - padX * 2) / (months.length - 1) : 0;
   const points = values.map((v, i) => ({
     x: padX + i * stepX,
-    y: padTop + plotH - (v / max) * plotH,
+    y: padTop + plotH - (v / yMax) * plotH,
   }));
   const path = smoothPath(points);
   const area = `${path} L ${points[points.length - 1]?.x ?? padX} ${padTop + plotH} L ${padX} ${padTop + plotH} Z`;
@@ -118,7 +122,7 @@ function TrendChart({ data, metric }: { data: Analytics; metric: Metric }) {
   const formatValue = (v: number) =>
     metric === "words" ? v.toLocaleString(locale) : String(v);
 
-  const gridLines = [0.25, 0.5, 0.75, 1];
+  const gridLines = Array.from({ length: yTicks }, (_, i) => (i + 1) / yTicks);
   return (
     <div className="relative">
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full overflow-visible" role="img" aria-label={t("analytics.trendTitle")}>
@@ -134,7 +138,7 @@ function TrendChart({ data, metric }: { data: Analytics; metric: Metric }) {
             <g key={g}>
               <line x1={padX} x2={W - padX} y1={y} y2={y} stroke="var(--line)" strokeDasharray="3 5" />
               <text x={4} y={y + 3} fontSize="9.5" fill="var(--faint)">
-                {formatValue(Math.round(max * g))}
+                {formatValue(Math.round(yMax * g))}
               </text>
             </g>
           );

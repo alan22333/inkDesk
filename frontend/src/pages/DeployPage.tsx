@@ -113,7 +113,6 @@ export default function DeployPage() {
   const [commitDetails, setCommitDetails] = useState<Record<string, DetailState>>({});
   const [busySeconds, setBusySeconds] = useState(0);
   const [conflictOpen, setConflictOpen] = useState(false);
-  const [syncWarn, setSyncWarn] = useState<string | null>(null);
 
   useEffect(() => {
     if (!busy) {
@@ -127,8 +126,7 @@ export default function DeployPage() {
     return () => window.clearInterval(id);
   }, [busy]);
 
-  const messageRef = useRef(message);
-  messageRef.current = message;
+  const manualMsgRef = useRef(false);
 
   const applyStatus = useCallback((st: DeployStatus) => {
     setStatus(st);
@@ -150,13 +148,20 @@ export default function DeployPage() {
     void load();
   }, [load]);
 
-  // Offer a sensible commit message whenever the status is reloaded and the field is empty.
+  // A different site starts with a fresh commit message and no manual override.
+  useEffect(() => {
+    manualMsgRef.current = false;
+    setMessage("");
+  }, [site?.root]);
+
+  // Keep the commit message suggestion in sync with the files that will actually be committed.
   useEffect(() => {
     if (!status || !status.isRepo || !site) return;
+    if (manualMsgRef.current) return;
     const changed = status.files ?? [];
-    if (changed.length === 0) return;
-    if (messageRef.current.trim() !== "") return;
-    setMessage(suggestCommitMessage(changed, site.paths, i18n.language));
+    const staged = changed.filter((f) => f.staged);
+    const targets = staged.length > 0 ? staged : changed;
+    setMessage(targets.length > 0 ? suggestCommitMessage(targets, site.paths, i18n.language) : "");
   }, [status, site, i18n.language]);
 
   const files = status?.files ?? [];
@@ -244,6 +249,7 @@ export default function DeployPage() {
     try {
       const sha = await DeployService.Commit(msg);
       setNotice({ text: t("deploy.committed", { sha: shortHash(sha) }) });
+      manualMsgRef.current = false;
       setMessage("");
       await load();
     } catch (e) {
@@ -310,15 +316,12 @@ export default function DeployPage() {
     setBusy("sync");
     setActionErr(null);
     setNotice(null);
-    setSyncWarn(null);
     try {
       const res = await DeployService.Sync();
       applyStatus(res.status);
       if (res.pulled) {
         setNotice({ text: t("deploy.syncedPulled") });
-      } else if (res.diverged) {
-        setSyncWarn(t("deploy.syncDiverged", { ahead: res.ahead, behind: res.behind }));
-      } else {
+      } else if (!res.diverged) {
         setNotice({ text: t("deploy.syncedClean") });
       }
     } catch (e) {
@@ -348,6 +351,7 @@ export default function DeployPage() {
       const st = await DeployService.SwitchBranch(name);
       applyStatus(st);
       setBranchesOpen(false);
+      manualMsgRef.current = false;
       setMessage("");
       setNotice({ text: t("deploy.switched", { name }) });
     } catch (e) {
@@ -413,11 +417,6 @@ export default function DeployPage() {
     return (
       <>
         {actionErr && <ErrorBox info={actionErr} className="mb-4" />}
-        {syncWarn && (
-          <div className="mb-4 rounded-xl border border-warn/40 bg-warn-soft px-4 py-3 text-[12.5px] text-warn">
-            {syncWarn}
-          </div>
-        )}
         {notice && (
           <div className="mb-4 rounded-xl border border-ok/40 bg-ok-soft px-4 py-3 text-[13px]">
             <div className="flex items-center gap-2 font-medium text-ok">
@@ -661,7 +660,11 @@ export default function DeployPage() {
             <button
               type="button"
               className={`${btnGhost} ml-auto`}
-              onClick={() => setMessage(suggestCommitMessage(files, site!.paths, i18n.language))}
+              onClick={() => {
+                const staged = files.filter((f) => f.staged);
+                manualMsgRef.current = false;
+                setMessage(suggestCommitMessage(staged.length > 0 ? staged : files, site!.paths, i18n.language));
+              }}
             >
               <Sparkles size={14} />
               {t("deploy.suggest")}
@@ -670,7 +673,10 @@ export default function DeployPage() {
           <div className="flex items-center gap-2">
             <input
               value={message}
-              onChange={(e) => setMessage(e.target.value)}
+              onChange={(e) => {
+                setMessage(e.target.value);
+                manualMsgRef.current = e.target.value.trim() !== "";
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") void doCommit();
               }}

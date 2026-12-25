@@ -11,7 +11,12 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search, X, type LucideIcon } from "lucide-react";
-import { filterSelectOptions, findByPrefix, moveActiveIndex } from "../lib/select";
+import {
+  filterSelectOptions,
+  findByPrefix,
+  initialActiveIndex,
+  moveActiveIndex,
+} from "../lib/select";
 
 export interface SelectOption {
   value: string;
@@ -120,6 +125,25 @@ export function Select({
     close(true);
   };
 
+  /** Move focus to the next/previous control around the trigger, wrapping inside a dialog. */
+  const focusSibling = (from: HTMLElement, backwards: boolean) => {
+    const pop = popRef.current;
+    const scope = (from.closest('[role="dialog"]') as HTMLElement | null) ?? document.body;
+    const selector =
+      'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    const items = Array.from(scope.querySelectorAll<HTMLElement>(selector)).filter(
+      (el) =>
+        el === from ||
+        (!pop?.contains(el) &&
+          el.getClientRects().length > 0 &&
+          getComputedStyle(el).visibility !== "hidden")
+    );
+    const idx = items.indexOf(from);
+    if (idx < 0) return;
+    const next = items[(idx + (backwards ? -1 : 1) + items.length) % items.length];
+    if (next && next !== from) next.focus({ preventScroll: true });
+  };
+
   const updatePos = useCallback(() => {
     const tr = triggerRef.current;
     if (!tr) return;
@@ -147,8 +171,7 @@ export function Select({
   useEffect(() => {
     if (!open) return;
     const initial = filterSelectOptions(options, "");
-    const idx = initial.findIndex((o) => o.value === value);
-    setActive(idx >= 0 ? idx : 0);
+    setActive(initialActiveIndex(initial, "", value));
     const frame = requestAnimationFrame(() => {
       if (searchableNow) searchRef.current?.focus({ preventScroll: true });
       else listRef.current?.focus({ preventScroll: true });
@@ -162,10 +185,12 @@ export function Select({
     if (!open) return;
     if (visible.length === 0) {
       if (active !== -1) setActive(-1);
-    } else if (active < 0 || active >= visible.length) {
-      setActive(Math.min(Math.max(active, 0), visible.length - 1));
+    } else if (active >= visible.length) {
+      setActive(visible.length - 1);
+    } else if (active < 0 && !query.trim()) {
+      setActive(initialActiveIndex(visible, "", value));
     }
-  }, [open, active, visible.length]);
+  }, [open, active, visible, query, value]);
 
   useEffect(() => {
     if (!open || active < 0) return;
@@ -231,7 +256,6 @@ export function Select({
     if (e.key === "Enter") {
       e.preventDefault();
       e.stopPropagation();
-      if (noMatch) return;
       const opt = visible[active];
       if (opt) choose(opt);
       return;
@@ -243,7 +267,13 @@ export function Select({
       return;
     }
     if (e.key === "Tab") {
+      // Move focus ourselves so it lands on the control next to the trigger instead of
+      // depending on where the browser sends Tab from a popover that is unmounting.
+      e.preventDefault();
+      e.stopPropagation();
+      const trigger = triggerRef.current;
       close(false);
+      if (trigger) focusSibling(trigger, e.shiftKey);
       return;
     }
     if (!fromInput && e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
@@ -328,6 +358,12 @@ export function Select({
           <div
             ref={popRef}
             onKeyDown={onPopoverKeyDown}
+            onBlur={(e) => {
+              const next = e.relatedTarget;
+              if (!(next instanceof Node)) return;
+              if (popRef.current?.contains(next) || rootRef.current?.contains(next)) return;
+              close(false);
+            }}
             style={posStyle}
             className="fixed z-[80] rounded-xl border border-line bg-raised p-1 shadow-[0_16px_40px_rgba(24,18,10,0.18)]"
           >
@@ -338,8 +374,15 @@ export function Select({
                   ref={searchRef}
                   value={query}
                   onChange={(e) => {
-                    setQuery(e.target.value);
-                    setActive(0);
+                    const nextQuery = e.target.value;
+                    setQuery(nextQuery);
+                    setActive(
+                      initialActiveIndex(
+                        filterSelectOptions(options, nextQuery),
+                        nextQuery,
+                        value
+                      )
+                    );
                   }}
                   placeholder={searchPlaceholder}
                   aria-label={searchPlaceholder ?? ariaLabel}

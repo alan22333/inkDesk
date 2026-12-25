@@ -278,6 +278,9 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
               }
             }}
             placeholder={t("palette.placeholder")}
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
             className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-faint"
           />
           <kbd className="rounded border border-line bg-paper px-1.5 py-0.5 font-mono text-[10.5px] text-faint">

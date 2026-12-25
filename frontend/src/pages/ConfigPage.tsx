@@ -145,6 +145,7 @@ function SelectControl({
   value: string;
   onCommit: (v: string) => void;
 }) {
+  const { t } = useTranslation();
   const options = field.options ?? [];
   const known = options.some((o) => o.value === value);
   const opts = [
@@ -157,6 +158,8 @@ function SelectControl({
       onChange={onCommit}
       options={opts}
       ariaLabel={field.label}
+      searchPlaceholder={t("select.search")}
+      emptyText={t("select.empty")}
       className="min-w-[220px]"
     />
   );

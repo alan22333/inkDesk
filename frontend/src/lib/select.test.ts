@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { filterSelectOptions, findByPrefix, moveActiveIndex } from "./select";
+import {
+  filterSelectOptions,
+  findByPrefix,
+  initialActiveIndex,
+  moveActiveIndex,
+} from "./select";
 
 const options = [
   { value: "", label: "全部分类" },
@@ -39,5 +44,21 @@ describe("select helpers", () => {
     expect(findByPrefix(options, "", 0)).toBe(-1);
     expect(findByPrefix(options, "随", 0)).toBe(3);
     expect(findByPrefix([], "a", 0)).toBe(-1);
+  });
+
+  it("highlights the current value when idle and the first match while searching", () => {
+    const visible = filterSelectOptions(options, "");
+    expect(initialActiveIndex(visible, "", "")).toBe(0);
+    expect(initialActiveIndex(visible, "", "go")).toBe(2);
+    expect(initialActiveIndex(visible, "", "missing")).toBe(0);
+
+    const matches = filterSelectOptions(options, "技术");
+    expect(initialActiveIndex(matches, "技术", "")).toBe(1);
+    expect(initialActiveIndex(matches, "  技术 ", "essay")).toBe(1);
+
+    const noMatch = filterSelectOptions(options, "zzz");
+    expect(noMatch.map((o) => o.value)).toEqual([""]);
+    expect(initialActiveIndex(noMatch, "zzz", "")).toBe(-1);
+    expect(initialActiveIndex([], "", "")).toBe(-1);
   });
 });

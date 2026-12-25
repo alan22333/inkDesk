@@ -199,4 +199,18 @@ describe("categories and tags", () => {
     });
     expect(tagCounts(posts)).toEqual({ Go: 2, 入门: 1, 生活: 1, TS: 1 });
   });
+
+  it("derives facet counts that stay consistent with other active filters", () => {
+    const drafts = filterPosts(posts, { status: "draft" });
+    expect(categoryCounts(drafts)).toEqual({
+      技术: 1,
+      "技术 / Go": 1,
+      "技术 / Go / 面试": 1,
+    });
+    expect(tagCounts(drafts)).toEqual({ Go: 1, TS: 1 });
+
+    const inGo = filterPosts(posts, { category: "技术 / Go" });
+    expect(tagCounts(inGo)).toEqual({ Go: 2, 入门: 1, TS: 1 });
+    expect(categoryCounts(inGo)).toEqual({ 技术: 2, "技术 / Go": 2, "技术 / Go / 面试": 1 });
+  });
 });

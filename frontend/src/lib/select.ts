@@ -50,3 +50,21 @@ export function findByPrefix<T extends SelectOptionLike>(
   }
   return -1;
 }
+
+/**
+ * Initial highlight for an open or filtered list. With no query, highlight the current
+ * value (falling back to the first row); while searching, highlight the first real match
+ * so pressing Enter picks what the user typed rather than the pinned "all" row.
+ */
+export function initialActiveIndex<T extends SelectOptionLike>(
+  visible: T[],
+  query: string,
+  value: string
+): number {
+  if (visible.length === 0) return -1;
+  if (!query.trim()) {
+    const idx = visible.findIndex((o) => o.value === value);
+    return idx >= 0 ? idx : 0;
+  }
+  return visible.findIndex((o) => o.value !== "");
+}
