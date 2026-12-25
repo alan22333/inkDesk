@@ -26,6 +26,8 @@ type PostService struct {
 
 	searchMu    sync.Mutex
 	searchCache map[string]searchCacheEntry
+
+	schedMu sync.Mutex
 }
 
 type searchCacheEntry struct {

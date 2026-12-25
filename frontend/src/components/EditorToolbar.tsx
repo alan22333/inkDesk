@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import {
+  Blocks,
   Bold,
   Code,
   Heading2,
@@ -126,6 +127,7 @@ export function EditorToolbar({
   onTable,
   onLint,
   onFormat,
+  onSnippets,
   lintCount = 0,
 }: {
   getView: () => EditorView | null;
@@ -133,6 +135,7 @@ export function EditorToolbar({
   onTable: () => void;
   onLint: () => void;
   onFormat: () => void;
+  onSnippets: () => void;
   lintCount?: number;
 }) {
   const { t } = useTranslation();
@@ -162,6 +165,17 @@ export function EditorToolbar({
           ))}
         </div>
       ))}
+      <span className="mx-1 h-4 w-px bg-line" />
+      <button
+        type="button"
+        className={btn}
+        title={t("editor.toolbar.snippets")}
+        aria-label={t("editor.toolbar.snippets")}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={onSnippets}
+      >
+        <Blocks size={15} strokeWidth={1.9} />
+      </button>
       <span className="mx-1 h-4 w-px bg-line" />
       <button
         type="button"

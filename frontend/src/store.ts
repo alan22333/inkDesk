@@ -9,7 +9,7 @@ export interface ToastAction {
   run: () => void | Promise<void>;
 }
 
-export type ActionRequest = "new" | "import" | "taxonomy" | null;
+export type ActionRequest = "new" | "import" | "taxonomy" | "health" | "snippets" | null;
 
 export interface EditorTab {
   path: string;

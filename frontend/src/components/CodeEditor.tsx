@@ -14,6 +14,7 @@ import { markdown } from "@codemirror/lang-markdown";
 import { yaml } from "@codemirror/lang-yaml";
 import { autocompletion, type CompletionContext } from "@codemirror/autocomplete";
 import i18n from "../i18n";
+import { formatPostLink, matchWikiLinkQuery, type LinkPost } from "../lib/editorLinks";
 import { matchesSlashQuery } from "../lib/slash";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { tags as t } from "@lezer/highlight";
@@ -103,10 +104,53 @@ function slashCompletions(context: CompletionContext) {
   return {
     from,
     // Options are filtered above, including English aliases, so CodeMirror's
-    // built-in label filter stays off to keep our command order.
+    // built-in label filter stays off to keep our command order. The query
+    // check makes any further typing re-run this source with the new query.
     filter: false,
-    validFor: /^[^\s]*$/,
+    validFor: (text: string) => text === "/" + match[1],
     options,
+  };
+}
+
+/** `[[` opens a picker that replaces the typed query with a Markdown link to another post. */
+function linkCompletions(getTargets: () => LinkPost[]) {
+  return (context: CompletionContext) => {
+    const line = context.state.doc.lineAt(context.pos);
+    const before = line.text.slice(0, context.pos - line.from);
+    const match = matchWikiLinkQuery(before);
+    if (!match) return null;
+    const query = match.query.trim().toLowerCase();
+    const from = context.pos - match.query.length;
+    const targets = getTargets()
+      .filter((t) => t.url || t.path)
+      .map((t) => ({
+        target: t,
+        label: t.title || t.path,
+        detail: t.url || t.path,
+        hay: `${t.title ?? ""} ${t.path} ${t.url ?? ""}`.toLowerCase(),
+      }))
+      .filter((x) => !query || x.hay.includes(query))
+      .slice(0, 40);
+    if (targets.length === 0) return null;
+    return {
+      from,
+      filter: false,
+      // Invalidate on every edit so the source re-runs with the new query
+      // (the target list is filtered by title, path and URL above).
+      validFor: (text: string) => text === match.query,
+      options: targets.map(({ target, label, detail }) => ({
+        label,
+        detail,
+        apply: (view: EditorView, _c: unknown, f: number, to: number) => {
+          const text = formatPostLink(label, target.url || target.path);
+          const start = f - 2; // include the typed "[["
+          view.dispatch({
+            changes: { from: start, to, insert: text },
+            selection: { anchor: start + text.length },
+          });
+        },
+      })),
+    };
   };
 }
 
@@ -120,6 +164,8 @@ interface CodeEditorProps {
   placeholder?: string;
   autoFocus?: boolean;
   className?: string;
+  /** Posts/pages offered by the `[[` internal-link picker. */
+  linkTargets?: LinkPost[];
 }
 
 export function CodeEditor({
@@ -131,19 +177,28 @@ export function CodeEditor({
   placeholder,
   autoFocus,
   className,
+  linkTargets,
 }: CodeEditorProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
+  const linkTargetsRef = useRef<LinkPost[]>(linkTargets ?? []);
+  linkTargetsRef.current = linkTargets ?? [];
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
     const extensions = [
       lang === "markdown" ? markdown() : yaml(),
-      ...(lang === "markdown" ? [autocompletion({ override: [slashCompletions] })] : []),
+      ...(lang === "markdown"
+        ? [
+            autocompletion({
+              override: [slashCompletions, linkCompletions(() => linkTargetsRef.current)],
+            }),
+          ]
+        : []),
       history(),
       drawSelection(),
       dropCursor(),

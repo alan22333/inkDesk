@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  Blocks,
   ChartColumn,
   Clipboard as ClipboardIcon,
   CloudDownload,
@@ -19,6 +20,7 @@ import {
   Rocket,
   Search,
   Settings,
+  ShieldCheck,
   SlidersHorizontal,
   Sun,
   Tags,
@@ -111,6 +113,22 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         keywords: "tags categories 标签 分类",
         icon: Tags,
         run: () => void safeNav(() => { go("posts"); requestAction("taxonomy"); }),
+      },
+      {
+        id: "act-health",
+        group: "palette.actions",
+        label: t("palette.health"),
+        keywords: "health check preflight broken links images 体检 检查 断链 图片",
+        icon: ShieldCheck,
+        run: () => void safeNav(() => { go("posts"); requestAction("health"); }),
+      },
+      {
+        id: "act-snippets",
+        group: "palette.actions",
+        label: t("palette.snippets"),
+        keywords: "snippets templates 片段 模板",
+        icon: Blocks,
+        run: () => void safeNav(() => { go("posts"); requestAction("snippets"); }),
       },
     ];
     if (site) {

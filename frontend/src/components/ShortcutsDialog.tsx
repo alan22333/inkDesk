@@ -19,6 +19,8 @@ const GROUPS: { title: string; items: { keys: string[]; label: string }[] }[] = 
       { keys: ["⌘/Ctrl", "B"], label: "shortcuts.bold" },
       { keys: ["⌘/Ctrl", "I"], label: "shortcuts.italic" },
       { keys: ["⌘/Ctrl", "Shift", "K"], label: "shortcuts.link" },
+      { keys: ["[["], label: "shortcuts.internalLink" },
+      { keys: ["/"], label: "shortcuts.slash" },
     ],
   },
   {

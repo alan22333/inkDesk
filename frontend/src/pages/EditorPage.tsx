@@ -25,6 +25,7 @@ import {
   History,
   LoaderCircle,
   Rocket,
+  Share2,
   TriangleAlert,
   X,
   type LucideIcon,
@@ -47,10 +48,14 @@ import { ImageEditDialog, type ImageEditValue } from "../components/ImageEditDia
 import { ImageInsertDialog } from "../components/ImageInsertDialog";
 import { ImageLibraryDialog } from "../components/ImageLibraryDialog";
 import { LintDialog } from "../components/LintDialog";
+import { RichTextDialog } from "../components/RichTextDialog";
+import { SnippetsDialog } from "../components/SnippetsDialog";
 import { TableDialog } from "../components/TableDialog";
 import { MarkdownPreview, type PreviewImageInfo } from "../components/MarkdownPreview";
 import { SummaryBar } from "../components/SummaryBar";
 import { errorInfo, localizeError, type ErrorInfo } from "../lib/errors";
+import { resolvePostLink } from "../lib/editorLinks";
+import { renderSnippet, snippetVars } from "../lib/snippets";
 import { registerFlush } from "../lib/closeGuard";
 import { fieldsOf, isDirty, type PostFields } from "../lib/frontmatter";
 import { formatImageMarkdown, findImageMarkdown } from "../lib/markdownImages";
@@ -103,6 +108,8 @@ export default function EditorPage({ path }: { path: string }) {
   } | null>(null);
   const [imageEdit, setImageEdit] = useState<ImageEditValue | null>(null);
   const [lintIssues, setLintIssues] = useState<LintIssue[] | null>(null);
+  const [richOpen, setRichOpen] = useState(false);
+  const [snippetsOpen, setSnippetsOpen] = useState(false);
   const previewPaneRef = useRef<HTMLDivElement | null>(null);
 
   const viewRef = useRef<EditorView | null>(null);
@@ -348,13 +355,13 @@ export default function EditorPage({ path }: { path: string }) {
   );
 
   const insertSnippet = useCallback(
-    (snippet: string) => {
+    (snippet: string, cursor?: number | null) => {
       const view = viewRef.current;
       if (view) {
         const sel = view.state.selection.main;
         view.dispatch({
           changes: { from: sel.from, to: sel.to, insert: snippet },
-          selection: { anchor: sel.from + snippet.length },
+          selection: { anchor: sel.from + (cursor ?? snippet.length) },
         });
         view.focus();
       } else {
@@ -362,6 +369,42 @@ export default function EditorPage({ path }: { path: string }) {
       }
     },
     [update]
+  );
+
+  const insertFromSnippet = useCallback(
+    (content: string) => {
+      const vars = snippetVars({
+        title: detailRef.current?.title,
+        date: detailRef.current?.date,
+        path: detailRef.current?.path,
+      });
+      const rendered = renderSnippet(content, vars);
+      insertSnippet(rendered.text, rendered.cursor);
+      toast("info", t("snippets.inserted"));
+    },
+    [insertSnippet, toast, t]
+  );
+
+  const openPreviewLink = useCallback(
+    (href: string): boolean => {
+      const raw = href.trim();
+      if (!raw || raw.startsWith("#")) return false;
+      if (/^(https?:|mailto:|tel:)/i.test(raw)) {
+        void Browser.OpenURL(raw);
+        return true;
+      }
+      if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/i.test(raw) || raw.startsWith("//")) return false;
+      const det = detailRef.current;
+      if (!det) return false;
+      const hit = resolvePostLink(raw, det.path, allPosts);
+      if (hit) {
+        void openPost(hit.path);
+        return true;
+      }
+      toast("info", t("editor.linkNotFound", { href: raw }));
+      return true;
+    },
+    [allPosts, openPost, toast, t]
   );
 
   const queueImages = useCallback(async (files: File[]) => {
@@ -759,6 +802,15 @@ export default function EditorPage({ path }: { path: string }) {
         <div className="ml-auto flex items-center gap-1">
           <button
             type="button"
+            className={iconBtn}
+            title={t("richtext.open")}
+            aria-label={t("richtext.open")}
+            onClick={() => setRichOpen(true)}
+          >
+            <Share2 size={15} />
+          </button>
+          <button
+            type="button"
             className={`${iconBtn} ml-1`}
             title={t("posts.copyUrl")}
             disabled={!detailUrl}
@@ -912,6 +964,7 @@ export default function EditorPage({ path }: { path: string }) {
                 onTable={openTable}
                 onLint={openLint}
                 onFormat={formatBody}
+                onSnippets={() => setSnippetsOpen(true)}
                 lintCount={lintCount}
               />
             </div>
@@ -920,6 +973,7 @@ export default function EditorPage({ path }: { path: string }) {
               doc={draft.body}
               lang="markdown"
               placeholder={t("editor.bodyPlaceholder")}
+              linkTargets={allPosts.filter((p) => p.path !== detail.path && !p.broken)}
               onChange={onBodyChange}
               onReady={(v) => {
                 viewRef.current = v;
@@ -940,6 +994,7 @@ export default function EditorPage({ path }: { path: string }) {
               postPath={detail.path}
               onEditImage={editImageFromPreview}
               onResizeImage={resizeImageFromPreview}
+              onOpenLink={openPreviewLink}
             />
           </div>
         )}
@@ -986,6 +1041,23 @@ export default function EditorPage({ path }: { path: string }) {
             setImageLibOpen(false);
             insertSnippet(`![${image.name.replace(/\.[^.]+$/, "")}](${image.url})`);
             toast("info", t("editor.imageInserted"));
+          }}
+        />
+      )}
+      {richOpen && (
+        <RichTextDialog
+          source={draft.body}
+          postPath={detail.path}
+          siteUrl={site?.siteUrl}
+          onClose={() => setRichOpen(false)}
+        />
+      )}
+      {snippetsOpen && (
+        <SnippetsDialog
+          onClose={() => setSnippetsOpen(false)}
+          onInsert={(content) => {
+            setSnippetsOpen(false);
+            insertFromSnippet(content);
           }}
         />
       )}

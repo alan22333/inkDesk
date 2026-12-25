@@ -55,12 +55,15 @@ export function MarkdownPreview({
   className,
   onEditImage,
   onResizeImage,
+  onOpenLink,
 }: {
   source: string;
   postPath?: string;
   className?: string;
   onEditImage?: (info: PreviewImageInfo) => void;
   onResizeImage?: (src: string, width: number) => void;
+  /** Return true when the link was handled (internal post or external browser). */
+  onOpenLink?: (href: string) => boolean;
 }) {
   const { t, i18n } = useTranslation();
   const html = useMemo(() => renderMarkdown(source), [source]);
@@ -69,11 +72,26 @@ export function MarkdownPreview({
   editRef.current = onEditImage;
   const resizeRef = useRef(onResizeImage);
   resizeRef.current = onResizeImage;
+  const openLinkRef = useRef(onOpenLink);
+  openLinkRef.current = onOpenLink;
 
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
     let cancelled = false;
+
+    const onClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      const anchor = target?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!anchor || !root.contains(anchor)) return;
+      const href = anchor.getAttribute("href");
+      if (!href) return;
+      if (openLinkRef.current?.(href)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    root.addEventListener("click", onClick);
 
     // Resolve site- and post-relative images through the backend.
     const images = Array.from(root.querySelectorAll("img")).filter(
@@ -257,6 +275,7 @@ export function MarkdownPreview({
 
     return () => {
       cancelled = true;
+      root.removeEventListener("click", onClick);
       for (const fn of cleanups) fn();
     };
   }, [html, postPath, t, i18n.language]);

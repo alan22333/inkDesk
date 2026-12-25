@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { Events } from "@wailsio/runtime";
 import * as AppService from "../bindings/github.com/alan22333/inkdesk/internal/service/appservice";
+import * as PostService from "../bindings/github.com/alan22333/inkdesk/internal/service/postservice";
 import { bootstrap, openSitePath } from "./actions";
 import { flushAll } from "./lib/closeGuard";
 import { applyPlatform } from "./lib/platform";
+import i18n from "./i18n";
 import { Sidebar } from "./components/Sidebar";
 import { CommandPalette } from "./components/CommandPalette";
 import { ShortcutsDialog } from "./components/ShortcutsDialog";
@@ -32,6 +34,50 @@ export default function App() {
   useEffect(() => {
     void bootstrap();
   }, []);
+
+  // Publish scheduled posts whose time has arrived while the app is open; opening
+  // a site runs the same check once, so posts due while InkDesk was closed go out too.
+  useEffect(() => {
+    if (!site) return;
+    let alive = true;
+    const run = async () => {
+      try {
+        const res = await PostService.ProcessScheduled();
+        if (!alive || !res) return;
+        const published = res.published ?? [];
+        const failed = res.failed ?? [];
+        if (published.length > 0) {
+          const titles = published.map((p) => p.title || p.path).join("、");
+          useApp.getState().toast(
+            "info",
+            i18n.t("schedule.publishedToast", { n: published.length, titles }),
+            i18n.t("schedule.publishedHint"),
+            {
+              label: i18n.t("schedule.goDeploy"),
+              run: async () => {
+                if (await flushAll()) useApp.getState().go("deploy");
+              },
+            }
+          );
+        }
+        for (const f of failed) {
+          useApp.getState().toast(
+            "error",
+            i18n.t("schedule.failedToast", { title: f.title || f.path }),
+            f.message || i18n.t("schedule.fail.publish")
+          );
+        }
+      } catch {
+        // Site closed or transient failure: the next tick tries again.
+      }
+    };
+    void run();
+    const id = window.setInterval(() => void run(), 30000);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+  }, [site?.root]);
 
   // Cmd/Ctrl+K toggles the command palette from anywhere.
   useEffect(() => {

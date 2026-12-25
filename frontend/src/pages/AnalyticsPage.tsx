@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   BookOpenText,
+  CalendarClock,
   CalendarDays,
   ChartColumn,
   ChevronLeft,
@@ -16,7 +17,9 @@ import * as PostService from "../../bindings/github.com/alan22333/inkdesk/intern
 import type {
   Analytics,
   PostSummary,
+  ScheduledPost,
 } from "../../bindings/github.com/alan22333/inkdesk/internal/service/models";
+import { showError } from "../actions";
 import { errorInfo, type ErrorInfo } from "../lib/errors";
 import { niceAxis } from "../lib/chart";
 import { card, iconBtn, btn } from "../lib/ui";
@@ -26,9 +29,16 @@ type Metric = "posts" | "words";
 
 function parseDate(s: string | undefined): Date | null {
   if (!s) return null;
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s.trim());
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(s.trim());
   if (!m) return null;
-  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return new Date(
+    Number(m[1]),
+    Number(m[2]) - 1,
+    Number(m[3]),
+    Number(m[4] ?? 0),
+    Number(m[5] ?? 0),
+    Number(m[6] ?? 0)
+  );
 }
 
 function dateKey(d: Date): string {
@@ -322,8 +332,11 @@ function Heatmap({ data }: { data: Analytics }) {
 export default function AnalyticsPage() {
   const { t, i18n } = useTranslation();
   const openPost = useApp((s) => s.openPost);
+  const toast = useApp((s) => s.toast);
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [posts, setPosts] = useState<PostSummary[]>([]);
+  const [schedules, setSchedules] = useState<ScheduledPost[]>([]);
+  const [schedBusy, setSchedBusy] = useState<string | null>(null);
   const [err, setErr] = useState<ErrorInfo | null>(null);
   const [metric, setMetric] = useState<Metric>("posts");
   const [month, setMonth] = useState(() => {
@@ -334,14 +347,53 @@ export default function AnalyticsPage() {
 
   const load = useCallback(async () => {
     try {
-      const [an, list] = await Promise.all([PostService.Analytics(), PostService.List()]);
+      const [an, list, sched] = await Promise.all([
+        PostService.Analytics(),
+        PostService.List(),
+        PostService.Schedules(),
+      ]);
       setAnalytics(an);
       setPosts(list ?? []);
+      setSchedules(sched ?? []);
       setErr(null);
     } catch (e) {
       setErr(errorInfo(e));
     }
   }, []);
+
+  const scheduleOn = useCallback(
+    async (p: PostSummary) => {
+      const d = parseDate(p.date);
+      if (!d) return;
+      setSchedBusy(p.path);
+      try {
+        const out = await PostService.SchedulePost(p.path, d.getTime());
+        setSchedules(out ?? []);
+        toast("info", t("analytics.scheduleSet", { title: p.title || p.path, date: p.date.slice(0, 16) }));
+      } catch (e) {
+        showError(e);
+      } finally {
+        setSchedBusy(null);
+      }
+    },
+    [toast, t]
+  );
+
+  const scheduleOff = useCallback(
+    async (p: PostSummary) => {
+      setSchedBusy(p.path);
+      try {
+        const out = await PostService.UnschedulePost(p.path);
+        setSchedules(out ?? []);
+        toast("info", t("analytics.scheduleRemoved", { title: p.title || p.path }));
+      } catch (e) {
+        showError(e);
+      } finally {
+        setSchedBusy(null);
+      }
+    },
+    [toast, t]
+  );
 
   useEffect(() => {
     void load();
@@ -395,11 +447,16 @@ export default function AnalyticsPage() {
       posts
         .filter((p) => {
           const d = parseDate(p.date);
-          return !!d && d.getTime() > now.getTime() && !p.draft && !p.page;
+          return !!d && d.getTime() > now.getTime() && !p.page;
         })
         .sort((a, b) => a.date.localeCompare(b.date))
-        .slice(0, 6),
-    [posts, now]);
+        .slice(0, 8),
+    [posts, now]
+  );
+  const scheduledByPath = useMemo(
+    () => new Map(schedules.map((s) => [s.path, s])),
+    [schedules]
+  );
 
   const statusClass = (p: PostSummary) => {
     const d = parseDate(p.date);
@@ -720,19 +777,72 @@ export default function AnalyticsPage() {
                 <div className="text-[12px] text-faint">{t("analytics.noUpcoming")}</div>
               ) : (
                 <div className="space-y-1.5">
-                  {upcoming.map((p) => (
-                    <button
-                      key={p.path}
-                      type="button"
-                      onClick={() => openPost(p.path)}
-                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors hover:bg-hover"
-                    >
-                      <span className="min-w-0 flex-1 truncate">{p.title || p.path}</span>
-                      <span className="shrink-0 font-mono text-[10.5px] text-warn">
-                        {p.date.slice(0, 16)}
-                      </span>
-                    </button>
-                  ))}
+                  {upcoming.map((p) => {
+                    const sched = scheduledByPath.get(p.path);
+                    const schedulable = p.draft || p.published === false;
+                    const badgeCls = p.draft
+                      ? "bg-accent-soft text-accent"
+                      : p.published === false
+                        ? "bg-warn-soft text-warn"
+                        : "bg-ok-soft text-ok";
+                    const badgeKey = p.draft
+                      ? "posts.status.draft"
+                      : p.published === false
+                        ? "posts.status.unpublished"
+                        : "posts.status.published";
+                    return (
+                      <div
+                        key={p.path}
+                        className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[12px] transition-colors hover:bg-hover"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => openPost(p.path)}
+                          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                        >
+                          <span className="min-w-0 flex-1 truncate">{p.title || p.path}</span>
+                          <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] ${badgeCls}`}>
+                            {t(badgeKey)}
+                          </span>
+                          <span className="shrink-0 font-mono text-[10.5px] text-warn">
+                            {p.date.slice(0, 16)}
+                          </span>
+                        </button>
+                        {schedulable &&
+                          (sched ? (
+                            <button
+                              type="button"
+                              disabled={schedBusy === p.path}
+                              title={t("analytics.scheduleOffHint")}
+                              onClick={() => void scheduleOff(p)}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[10.5px] font-medium text-accent transition-colors hover:bg-accent/15 disabled:opacity-50"
+                            >
+                              {schedBusy === p.path ? (
+                                <LoaderCircle size={11} className="animate-spin" />
+                              ) : (
+                                <CalendarClock size={11} />
+                              )}
+                              {t("analytics.scheduledBadge")}
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={schedBusy === p.path}
+                              title={t("analytics.scheduleOnHint")}
+                              onClick={() => void scheduleOn(p)}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-raised px-2 py-0.5 text-[10.5px] text-muted transition-colors hover:text-accent disabled:opacity-50"
+                            >
+                              {schedBusy === p.path ? (
+                                <LoaderCircle size={11} className="animate-spin" />
+                              ) : (
+                                <CalendarClock size={11} />
+                              )}
+                              {t("analytics.scheduleOn")}
+                            </button>
+                          ))}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </section>

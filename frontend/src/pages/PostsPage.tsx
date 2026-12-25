@@ -14,6 +14,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  ShieldCheck,
   Tags,
   Trash2,
   TriangleAlert,
@@ -28,11 +29,14 @@ import type {
   PostDetail,
   PostSummary,
   RenamePreview,
+  Snippet,
 } from "../../bindings/github.com/alan22333/inkdesk/internal/service/models";
 import { showError } from "../actions";
 import { ErrorBox } from "../components/ErrorBox";
+import { HealthDialog } from "../components/HealthDialog";
 import { Modal } from "../components/Modal";
 import { Select, type SelectOption } from "../components/Select";
+import { SnippetsDialog } from "../components/SnippetsDialog";
 import { ImportDialog } from "../components/ImportDialog";
 import { TaxonomyDialog } from "../components/TaxonomyDialog";
 import { errorInfo, translateOr, type ErrorInfo } from "../lib/errors";
@@ -49,6 +53,7 @@ import {
   type StatusFilter,
 } from "../lib/posts";
 import { fromInputDate, nowDate, toInputDate } from "../lib/frontmatter";
+import { renderSnippet, snippetVars } from "../lib/snippets";
 import { badge, btn, btnDanger, btnPrimary, iconBtn, input, inputBase } from "../lib/ui";
 import { useApp } from "../store";
 
@@ -240,6 +245,20 @@ function CreateDialog({
   const [previewErr, setPreviewErr] = useState<ErrorInfo | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ErrorInfo | null>(null);
+  const [templates, setTemplates] = useState<Snippet[]>([]);
+  const [templateId, setTemplateId] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    AppService.Snippets()
+      .then((list) => {
+        if (alive) setTemplates((list ?? []).filter((s) => s.kind === "template"));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     const value = title.trim();
@@ -287,7 +306,34 @@ function CreateDialog({
         layout,
         date,
       });
-      onCreated(d);
+      let created = d;
+      const template = templates.find((s) => s.id === templateId);
+      if (template) {
+        const vars = snippetVars({ title: d.title || value, date: d.date, path: d.path });
+        const block = renderSnippet(template.content, vars).text.trim();
+        if (block) {
+          const base = (d.body ?? "").replace(/\s+$/, "");
+          try {
+            created = await PostService.Save({
+              path: d.path,
+              contentHash: d.contentHash,
+              title: d.title,
+              description: d.description,
+              date: d.date,
+              tags: d.tags ?? [],
+              categories: d.categories ?? [],
+              toc: d.toc,
+              published: d.published,
+              extra: d.extra ?? [],
+              body: base ? `${base}\n\n${block}\n` : `${block}\n`,
+            });
+          } catch (e) {
+            // The post itself exists; surface template-apply failure without losing it.
+            showError(e);
+          }
+        }
+      }
+      onCreated(created);
     } catch (e) {
       setErr(errorInfo(e));
     } finally {
@@ -358,6 +404,22 @@ function CreateDialog({
           />
           <span className="mt-1 block text-[11px] text-faint">{t("create.layoutHint")}</span>
         </label>
+        {templates.length > 0 && (
+          <label className="block">
+            <span className="mb-1 block text-[12px] text-muted">{t("create.template")}</span>
+            <Select
+              value={templateId}
+              onChange={setTemplateId}
+              ariaLabel={t("create.template")}
+              className="w-full"
+              options={[
+                { value: "", label: t("create.noTemplate") },
+                ...templates.map((s) => ({ value: s.id, label: s.name })),
+              ]}
+            />
+            <span className="mt-1 block text-[11px] text-faint">{t("create.templateHint")}</span>
+          </label>
+        )}
         {preview && (
           <div className="rounded-lg border border-line bg-paper px-3 py-2 text-[11.5px]">
             <span className="text-muted">{t("create.pathPreview")} </span>
@@ -720,6 +782,8 @@ export default function PostsPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [taxonomyOpen, setTaxonomyOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [healthOpen, setHealthOpen] = useState(false);
+  const [snippetsOpen, setSnippetsOpen] = useState(false);
   const [bulkTag, setBulkTag] = useState("");
   const [bulkBusy, setBulkBusy] = useState(false);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
@@ -747,6 +811,8 @@ export default function PostsPage() {
     if (actionRequest === "new") setCreating(true);
     else if (actionRequest === "import") setImportOpen(true);
     else if (actionRequest === "taxonomy") setTaxonomyOpen(true);
+    else if (actionRequest === "health") setHealthOpen(true);
+    else if (actionRequest === "snippets") setSnippetsOpen(true);
     consumeAction();
   }, [actionRequest, consumeAction]);
 
@@ -1055,6 +1121,15 @@ export default function PostsPage() {
           <button
             type="button"
             className={iconBtn}
+            title={t("health.button")}
+            aria-label={t("health.button")}
+            onClick={() => setHealthOpen(true)}
+          >
+            <ShieldCheck size={16} />
+          </button>
+          <button
+            type="button"
+            className={iconBtn}
             title={t("import.title")}
             onClick={() => setImportOpen(true)}
           >
@@ -1354,6 +1429,8 @@ export default function PostsPage() {
           }}
         />
       )}
+      {healthOpen && <HealthDialog onClose={() => setHealthOpen(false)} />}
+      {snippetsOpen && <SnippetsDialog onClose={() => setSnippetsOpen(false)} />}
       {confirmBulkDelete && (
         <Modal title={t("posts.bulkDeleteTitle")} onClose={() => setConfirmBulkDelete(false)}>
           <p className="text-[13px] leading-relaxed">

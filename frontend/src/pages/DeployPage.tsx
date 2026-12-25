@@ -6,26 +6,33 @@ import {
   ArrowUpToLine,
   Check,
   CircleCheck,
+  CircleX,
   ChevronDown,
   ChevronUp,
   ExternalLink,
   GitBranch,
   GitMerge,
+  Globe,
   LoaderCircle,
   Plus,
   RefreshCw,
+  ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import * as AppService from "../../bindings/github.com/alan22333/inkdesk/internal/service/appservice";
 import * as DeployService from "../../bindings/github.com/alan22333/inkdesk/internal/service/deployservice";
+import * as PostService from "../../bindings/github.com/alan22333/inkdesk/internal/service/postservice";
 import type {
   DeployStatus,
   FileChange,
+  VerifyResult,
+  VerifyTarget,
 } from "../../bindings/github.com/alan22333/inkdesk/internal/service/models";
 import type { Branch, CommitDetail, Patch } from "../../bindings/github.com/alan22333/inkdesk/internal/git/models";
 import { showError } from "../actions";
 import { ConflictDialog } from "../components/ConflictDialog";
 import { ErrorBox } from "../components/ErrorBox";
+import { HealthDialog } from "../components/HealthDialog";
 import { Modal } from "../components/Modal";
 import {
   diffIsStaged,
@@ -113,6 +120,13 @@ export default function DeployPage() {
   const [commitDetails, setCommitDetails] = useState<Record<string, DetailState>>({});
   const [busySeconds, setBusySeconds] = useState(0);
   const [conflictOpen, setConflictOpen] = useState(false);
+  const [healthOpen, setHealthOpen] = useState(false);
+  const [verify, setVerify] = useState<{ targets: VerifyTarget[]; results: VerifyResult[] } | null>(null);
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [verifyErr, setVerifyErr] = useState<ErrorInfo | null>(null);
+  const [verifyNoSite, setVerifyNoSite] = useState(false);
+  const verifySeq = useRef(0);
+  const lastVerifyPaths = useRef<string[]>([]);
 
   useEffect(() => {
     if (!busy) {
@@ -259,6 +273,49 @@ export default function DeployPage() {
     }
   };
 
+  const runVerify = useCallback(
+    async (paths: string[]) => {
+      const root = (site?.siteUrl ?? "").trim().replace(/\/+$/, "");
+      const seq = ++verifySeq.current;
+      lastVerifyPaths.current = paths;
+      setVerifyErr(null);
+      setVerifyNoSite(false);
+      if (!root) {
+        setVerify(null);
+        setVerifyNoSite(true);
+        return;
+      }
+      setVerifyBusy(true);
+      try {
+        const targets: VerifyTarget[] = [
+          { label: t("deploy.verifySite"), url: `${root}/`, title: "" },
+        ];
+        const seen = new Set<string>();
+        if (paths.length > 0) {
+          const list = (await PostService.List()) ?? [];
+          const byPath = new Map(list.map((p) => [p.path, p]));
+          for (const path of paths) {
+            const p = byPath.get(path);
+            if (!p || !p.url || p.page || p.draft) continue;
+            const url = /^https?:\/\//i.test(p.url)
+              ? p.url
+              : `${root}${p.url.startsWith("/") ? "" : "/"}${p.url}`;
+            if (seen.has(url)) continue;
+            seen.add(url);
+            targets.push({ label: p.title || p.path, url, title: p.title || "" });
+          }
+        }
+        const results = (await AppService.VerifyURLs(targets)) ?? [];
+        if (seq === verifySeq.current) setVerify({ targets, results });
+      } catch (e) {
+        if (seq === verifySeq.current) setVerifyErr(errorInfo(e));
+      } finally {
+        if (seq === verifySeq.current) setVerifyBusy(false);
+      }
+    },
+    [site?.siteUrl, t]
+  );
+
   const doPush = async () => {
     if (busy) return;
     setBusy("push");
@@ -271,7 +328,19 @@ export default function DeployPage() {
         detail: out.trim() || undefined,
         showSite: true,
       });
-      await load();
+      const st = await DeployService.Status();
+      applyStatus(st);
+      let pushed: string[] = [];
+      const head = (st.commits ?? [])[0]?.hash;
+      if (head) {
+        try {
+          const detail = await DeployService.CommitDetail(head);
+          pushed = detail?.files ?? [];
+        } catch {
+          // Verification still checks the site root when the commit cannot be read.
+        }
+      }
+      void runVerify(pushed);
     } catch (e) {
       setActionErr(errorInfo(e));
     } finally {
@@ -450,6 +519,88 @@ export default function DeployPage() {
                 )}
               </div>
             )}
+          </div>
+        )}
+
+        {(verify || verifyBusy || verifyErr || verifyNoSite) && (
+          <div className="mb-4 rounded-xl border border-line bg-raised px-4 py-3 text-[12.5px]">
+            <div className="flex items-center gap-2 font-medium text-ink">
+              <Globe size={15} className="text-accent" />
+              {t("deploy.verifyTitle")}
+              {verifyBusy && <LoaderCircle size={13} className="animate-spin text-muted" />}
+              <button
+                type="button"
+                className={`${iconBtn} ml-auto h-7 w-7`}
+                title={t("deploy.verifyRetry")}
+                aria-label={t("deploy.verifyRetry")}
+                disabled={verifyBusy}
+                onClick={() => void runVerify(lastVerifyPaths.current)}
+              >
+                <RefreshCw size={13} />
+              </button>
+            </div>
+            {verifyNoSite && (
+              <div className="mt-1.5 text-[12px] leading-relaxed text-warn">
+                {t("deploy.verifyNoSite")}
+              </div>
+            )}
+            {verifyErr && <ErrorBox info={verifyErr} className="mt-2" />}
+            {verify?.results.map((r, i) => {
+              const target = r.finalUrl || r.url;
+              return (
+                <div key={`${r.url}-${i}`} className="mt-2.5 flex items-start gap-2">
+                  {r.ok ? (
+                    <CircleCheck size={15} className="mt-0.5 shrink-0 text-ok" />
+                  ) : (
+                    <CircleX size={15} className="mt-0.5 shrink-0 text-danger" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span className="font-medium text-ink">{r.label}</span>
+                      <span
+                        className={`${badge} tabular-nums ${
+                          r.ok ? "bg-ok-soft text-ok" : "bg-danger-soft text-danger"
+                        }`}
+                      >
+                        {r.status || "—"}
+                      </span>
+                      {r.titleMatch && (
+                        <span className="text-[11px] text-ok">{t("deploy.verifyTitleMatch")}</span>
+                      )}
+                      <span className="text-[11px] tabular-nums text-faint">{r.elapsedMs} ms</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="mt-0.5 block max-w-full truncate text-left font-mono text-[11px] text-muted hover:text-accent hover:underline"
+                      title={target}
+                      onClick={() => {
+                        if (/^https?:\/\//i.test(target)) void Browser.OpenURL(target);
+                      }}
+                    >
+                      {target}
+                    </button>
+                    {r.finalUrl && r.finalUrl !== r.url && (
+                      <div className="text-[11px] text-faint">{t("deploy.verifyRedirected")}</div>
+                    )}
+                    {!r.ok && (
+                      <div className="mt-0.5 text-[11.5px] text-danger" title={r.error}>
+                        {r.errorCode === "http"
+                          ? t("deploy.verifyHttp", { status: r.status })
+                          : r.errorCode === "title"
+                            ? t("deploy.verifyTitleMismatch")
+                            : r.errorCode === "timeout"
+                              ? t("deploy.verifyTimeout")
+                              : r.errorCode === "invalid"
+                                ? t("deploy.verifyInvalid")
+                                : r.errorCode === "network"
+                                  ? t("deploy.verifyNetwork")
+                                  : t("deploy.verifyFailed")}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
 
@@ -867,6 +1018,30 @@ export default function DeployPage() {
           <button
             type="button"
             className={iconBtn}
+            title={t("health.button")}
+            aria-label={t("health.button")}
+            onClick={() => setHealthOpen(true)}
+            disabled={busy !== null}
+          >
+            <ShieldCheck size={15} />
+          </button>
+          <button
+            type="button"
+            className={iconBtn}
+            title={t("deploy.verifyHint")}
+            aria-label={t("deploy.verify")}
+            onClick={() => void runVerify(lastVerifyPaths.current)}
+            disabled={verifyBusy}
+          >
+            {verifyBusy ? (
+              <LoaderCircle size={15} className="animate-spin" />
+            ) : (
+              <Globe size={15} />
+            )}
+          </button>
+          <button
+            type="button"
+            className={iconBtn}
             title={t("deploy.refresh")}
             onClick={() => void load()}
             disabled={busy !== null}
@@ -892,6 +1067,7 @@ export default function DeployPage() {
       </header>
 
       <div className="min-h-0 flex-1 overflow-auto px-6 pb-6">{renderContent()}</div>
+      {healthOpen && <HealthDialog onClose={() => setHealthOpen(false)} />}
       {conflictOpen && (
         <ConflictDialog
           paths={files.filter((f) => fileKind(f) === "conflict").map((f) => f.path)}

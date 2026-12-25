@@ -3,6 +3,7 @@ package service
 import (
 	"os"
 	"path/filepath"
+	"sync"
 
 	"github.com/alan22333/inkdesk/internal/engine"
 	"github.com/alan22333/inkdesk/internal/git"
@@ -11,7 +12,8 @@ import (
 
 // AppService handles the site lifecycle and application settings.
 type AppService struct {
-	core *Core
+	core   *Core
+	snipMu sync.Mutex
 }
 
 func NewAppService(core *Core) *AppService { return &AppService{core: core} }
